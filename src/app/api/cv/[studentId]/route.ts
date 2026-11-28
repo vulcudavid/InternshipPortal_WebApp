@@ -27,8 +27,8 @@ export async function GET(
   if (currentUser.role === UserRole.COORDINATOR || currentUser.role === UserRole.ADMIN) {
     isAllowed = true;
   } else if (currentUser.role === UserRole.STUDENT) {
-    // Studentul are acces garantat la propriul CV
-    isAllowed = currentUser.studentProfile?.id === studentId;
+    // Studentul are acces garantat doar la propriul CV
+    isAllowed = Boolean(currentUser.studentProfile?.id && currentUser.studentProfile.id === studentId);
   } else if (currentUser.role === UserRole.COMPANY_TUTOR) {
     if (currentUser.companyProfile) {
       isAllowed = await canCompanyAccessStudentCv(currentUser.companyProfile.id, studentId);
@@ -66,11 +66,16 @@ export async function GET(
   }
 
   const filename = path.basename(cvUrl);
+  const publicRoot = path.resolve(process.cwd(), "public");
+  const publicRelPath = path.resolve(publicRoot, cvUrl.replace(/^\/+/, ""));
   const candidatePaths = [
     getPrivateCvPath(filename),
-    path.join(process.cwd(), "public", "uploads", "cvs", filename),
-    path.join(process.cwd(), "public", cvUrl.replace(/^\//, "")),
+    path.join(publicRoot, "uploads", "cvs", filename),
+    ...(publicRelPath.startsWith(publicRoot + path.sep) ? [publicRelPath] : []),
   ];
+
+  const sanitizeFilenamePart = (val: string) => val.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const downloadFilename = `CV_${sanitizeFilenamePart(studentProfile.user.lastName)}_${sanitizeFilenamePart(studentProfile.user.firstName)}.pdf`;
 
   for (const filePath of candidatePaths) {
     try {
@@ -79,7 +84,7 @@ export async function GET(
         status: 200,
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `inline; filename="CV_${studentProfile.user.lastName}_${studentProfile.user.firstName}.pdf"`,
+          "Content-Disposition": `inline; filename="${downloadFilename}"`,
         },
       });
     } catch {
