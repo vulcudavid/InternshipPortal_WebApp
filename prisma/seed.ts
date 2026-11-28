@@ -293,11 +293,11 @@ async function main() {
   console.log(`✅ ${companiesData.length} companii partenere și ${createdOffers.length} oferte de practică create.`);
 
   // 6. Studenți Instituționali ULBS (Minim 10 studenți reali conform DoD)
-  console.log("🎓 5. Populare minim 10 Studenți (@student.ulbsibiu.ro, emailVerified: true) cu preferințe ordonate...");
+  console.log("🎓 5. Populare minim 10 Studenți (@ulbsibiu.ro, emailVerified: true) cu preferințe ordonate...");
 
   const studentsData = [
     {
-      email: "alexandru.radu@student.ulbsibiu.ro",
+      email: "alexandru.radu@ulbsibiu.ro",
       firstName: "Alexandru",
       lastName: "Radu",
       specialization: "Calculatoare",
@@ -317,7 +317,7 @@ async function main() {
       preferences: ["offer-conti-cloud", "offer-ntt-web-ai", "offer-siemens-cloud"],
     },
     {
-      email: "elena.marinescu@student.ulbsibiu.ro",
+      email: "elena.marinescu@ulbsibiu.ro",
       firstName: "Elena",
       lastName: "Marinescu",
       specialization: "Tehnologia Informației",
@@ -337,7 +337,7 @@ async function main() {
       preferences: ["offer-siemens-cloud", "offer-conti-cloud", "offer-ntt-web-ai"],
     },
     {
-      email: "andrei.popa@student.ulbsibiu.ro",
+      email: "andrei.popa@ulbsibiu.ro",
       firstName: "Andrei",
       lastName: "Popa",
       specialization: "Calculatoare",
@@ -357,7 +357,7 @@ async function main() {
       preferences: ["offer-ntt-web-ai", "offer-conti-cloud", "offer-siemens-cloud"],
     },
     {
-      email: "ioana.stanciu@student.ulbsibiu.ro",
+      email: "ioana.stanciu@ulbsibiu.ro",
       firstName: "Ioana",
       lastName: "Stanciu",
       specialization: "Inginerie Electronică și Telecomunicații",
@@ -376,7 +376,7 @@ async function main() {
       preferences: ["offer-conti-embedded", "offer-siemens-automation", "offer-conti-cloud"],
     },
     {
-      email: "vlad.ionescu@student.ulbsibiu.ro",
+      email: "vlad.ionescu@ulbsibiu.ro",
       firstName: "Vlad",
       lastName: "Ionescu",
       specialization: "Mecatronică și Robotică",
@@ -395,7 +395,7 @@ async function main() {
       preferences: ["offer-siemens-automation", "offer-conti-embedded", "offer-siemens-cloud"],
     },
     {
-      email: "maria.dumitrescu@student.ulbsibiu.ro",
+      email: "maria.dumitrescu@ulbsibiu.ro",
       firstName: "Maria",
       lastName: "Dumitrescu",
       specialization: "Calculatoare",
@@ -414,7 +414,7 @@ async function main() {
       preferences: ["offer-conti-cloud", "offer-ntt-web-ai"],
     },
     {
-      email: "cristian.vasilescu@student.ulbsibiu.ro",
+      email: "cristian.vasilescu@ulbsibiu.ro",
       firstName: "Cristian",
       lastName: "Vasilescu",
       specialization: "Tehnologia Informației",
@@ -433,7 +433,7 @@ async function main() {
       preferences: ["offer-ntt-web-ai", "offer-siemens-cloud", "offer-conti-cloud"],
     },
     {
-      email: "diana.gheorghe@student.ulbsibiu.ro",
+      email: "diana.gheorghe@ulbsibiu.ro",
       firstName: "Diana",
       lastName: "Gheorghe",
       specialization: "Calculatoare",
@@ -452,7 +452,7 @@ async function main() {
       preferences: ["offer-siemens-cloud", "offer-conti-cloud"],
     },
     {
-      email: "stefan.moldovan@student.ulbsibiu.ro",
+      email: "stefan.moldovan@ulbsibiu.ro",
       firstName: "Ștefan",
       lastName: "Moldovan",
       specialization: "Inginerie Electronică și Telecomunicații",
@@ -470,7 +470,7 @@ async function main() {
       preferences: ["offer-conti-embedded", "offer-siemens-automation"],
     },
     {
-      email: "ana.constantinescu@student.ulbsibiu.ro",
+      email: "ana.constantinescu@ulbsibiu.ro",
       firstName: "Ana",
       lastName: "Constantinescu",
       specialization: "Mecatronică și Robotică",

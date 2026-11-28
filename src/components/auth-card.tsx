@@ -317,7 +317,7 @@ export function AuthCard() {
                 required
                 value={quickLoginEmail}
                 onChange={(e) => setQuickLoginEmail(e.target.value)}
-                placeholder="exemplu@student.ulbsibiu.ro"
+                placeholder="exemplu@ulbsibiu.ro"
                 className="w-full px-4 py-2.5 rounded-xl bg-[#070D19]/90 border border-sky-500/30 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30 transition shadow-inner text-sm"
               />
             </div>
@@ -369,7 +369,7 @@ export function AuthCard() {
                   {/* 1. Student */}
                   <button
                     type="button"
-                    onClick={() => handleQuickFill("alexandru.radu@student.ulbsibiu.ro", "DemoStudent2026!")}
+                    onClick={() => handleQuickFill("alexandru.radu@ulbsibiu.ro", "DemoStudent2026!")}
                     className="p-2.5 rounded-xl border border-sky-500/30 bg-sky-950/30 hover:bg-sky-900/40 hover:border-sky-400 text-sky-200 transition flex flex-col items-start gap-1 group text-left shadow-[0_0_10px_rgba(14,165,233,0.08)]"
                   >
                     <GraduationCap className="w-4 h-4 text-sky-400 group-hover:scale-110 transition shrink-0" />
@@ -505,7 +505,7 @@ export function AuthCard() {
               <label className="block text-xs font-semibold text-sky-300/90 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 <span>Adresă de Email</span>
                 {selectedRole === "STUDENT" && (
-                  <span className="text-[10px] text-sky-400 font-normal">Obligatoriu @student.ulbsibiu.ro</span>
+                  <span className="text-[10px] text-sky-400 font-normal">Obligatoriu @ulbsibiu.ro</span>
                 )}
                 {selectedRole === "COORDINATOR" && (
                   <span className="text-[10px] text-indigo-400 font-normal">Obligatoriu @ulbsibiu.ro</span>
@@ -517,7 +517,7 @@ export function AuthCard() {
                 required
                 placeholder={
                   selectedRole === "STUDENT"
-                    ? "prenume.nume@student.ulbsibiu.ro"
+                    ? "prenume.nume@ulbsibiu.ro"
                     : selectedRole === "COORDINATOR"
                     ? "prenume.nume@ulbsibiu.ro"
                     : "reprezentant@companie.ro"
@@ -526,7 +526,7 @@ export function AuthCard() {
               />
               <p className="text-[11px] text-slate-400 mt-1">
                 {selectedRole === "STUDENT"
-                  ? "Se acceptă exclusiv adrese instituționale (@student.ulbsibiu.ro sau @ulbsibiu.ro)."
+                  ? "Se acceptă exclusiv adrese instituționale (@ulbsibiu.ro)."
                   : selectedRole === "COORDINATOR"
                   ? "Se acceptă exclusiv adrese instituționale ale cadrelor didactice (@ulbsibiu.ro)."
                   : "Adresa de email profesională a tutorelui / reprezentantului companiei."}

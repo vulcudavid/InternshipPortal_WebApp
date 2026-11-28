@@ -13,7 +13,7 @@ import { adminCreateUser } from "@/app/actions/admin";
 
 describe("Email Verification (OTP) & Student Auth Suite", () => {
   const timestamp = Date.now();
-  const testStudentEmail = `otp-student-${timestamp}@student.ulbsibiu.ro`;
+  const testStudentEmail = `otp-student-${timestamp}@ulbsibiu.ro`;
   const testStudentPassword = "PasswordULBS123!";
 
   let createdStudentUser: any;

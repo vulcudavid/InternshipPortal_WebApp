@@ -35,7 +35,7 @@ async function generateSamplePreview() {
     studyYear: 3,
     group: "331 CTI",
     studentPhone: "+40 740 111 222",
-    studentEmail: "alexandru.radu@student.ulbsibiu.ro",
+    studentEmail: "alexandru.radu@ulbsibiu.ro",
     periodStart: "01.07.2026",
     periodEnd: "30.09.2026",
     totalHours: 90,

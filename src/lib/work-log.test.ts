@@ -15,7 +15,7 @@ describe("WorkLog & FinalEvaluation Test Suite (Cerința 7 P14)", () => {
     // 1. Creare student
     studentUser = await prisma.user.create({
       data: {
-        email: `student-wl-${timestamp}@student.ulbsibiu.ro`,
+        email: `student-wl-${timestamp}@ulbsibiu.ro`,
         passwordHash: "hash",
         firstName: "Ionel",
         lastName: "Practicant",

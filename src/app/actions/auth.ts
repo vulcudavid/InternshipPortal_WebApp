@@ -76,7 +76,7 @@ export async function registerAction(
   if (role === UserRole.STUDENT && !isUlbsEmail(email)) {
     return {
       success: false,
-      error: "Înregistrarea studenților este permisă exclusiv cu adresa de email instituțională (@student.ulbsibiu.ro sau @ulbsibiu.ro).",
+      error: "Înregistrarea studenților este permisă exclusiv cu adresa de email instituțională (@ulbsibiu.ro).",
     };
   }
 
@@ -180,7 +180,7 @@ export async function demoLoginAction(role: "STUDENT" | "COMPANY_TUTOR" | "COORD
   }
 
   const demoAccounts: Record<string, { email: string; pass: string }> = {
-    STUDENT: { email: "alexandru.radu@student.ulbsibiu.ro", pass: "DemoStudent2026!" },
+    STUDENT: { email: "alexandru.radu@ulbsibiu.ro", pass: "DemoStudent2026!" },
     COMPANY_TUTOR: { email: "recruitment@continental-sibiu.com", pass: "DemoCompany2026!" },
     COORDINATOR: { email: "coordonator.practica@ulbsibiu.ro", pass: process.env.COORDINATOR_SEED_PASSWORD || "CoordULBS2026!" },
     ADMIN: { email: "admin@ulbsibiu.ro", pass: process.env.ADMIN_SEED_PASSWORD || "AdminULBS2026!" },
