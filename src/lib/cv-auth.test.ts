@@ -6,7 +6,7 @@ import assert from "assert";
 import { describe, it, afterAll } from "vitest";
 import prisma from "@/lib/prisma";
 import { canCompanyAccessStudentCv } from "@/lib/privacy";
-import { UserRole } from "@prisma/client";
+import { UserRole, PlacementStatus } from "@prisma/client";
 
 /**
  * Funcție pură care reproduce logica de decizie RBAC a endpoint-ului /api/cv/[studentId]
@@ -59,6 +59,7 @@ describe("CV Authorization & Privacy Gate (RBAC)", () => {
   let userCompany1: any;
   let userCompany2: any;
   let userCoordinator: any;
+  let userAdmin: any;
   let studentAProfileId: string;
   let studentBProfileId: string;
   let company1OfferId: string;
@@ -168,6 +169,17 @@ describe("CV Authorization & Privacy Gate (RBAC)", () => {
       },
     });
 
+    // 6. Administrator
+    userAdmin = await prisma.user.create({
+      data: {
+        email: `${uniquePrefix}-admin@ulbsibiu.ro`,
+        passwordHash: "hash",
+        firstName: "Admin",
+        lastName: "Sistem",
+        role: UserRole.ADMIN,
+      },
+    });
+
     studentAProfileId = userStudentA.studentProfile!.id;
     studentBProfileId = userStudentB.studentProfile!.id;
     company1OfferId = userCompany1.companyProfile!.offers[0].id;
@@ -218,6 +230,31 @@ describe("CV Authorization & Privacy Gate (RBAC)", () => {
     assert.strictEqual(res.allowed, true);
   });
 
+  it("returnează 200 pentru administrator (ADMIN)", async () => {
+    const res = await checkCvAccess(userAdmin, studentAProfileId);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.allowed, true);
+  });
+
+  it("permite accesul (200) firmei la care studentul este plasat activ, dar respinge (403) altă firmă", async () => {
+    // Student B nu are preferințe, dar este plasat la Compania 1
+    await prisma.placement.create({
+      data: {
+        studentId: studentBProfileId,
+        offerId: company1OfferId,
+        status: PlacementStatus.CONFIRMED,
+      },
+    });
+
+    const resComp1 = await checkCvAccess(userCompany1, studentBProfileId);
+    assert.strictEqual(resComp1.status, 200);
+    assert.strictEqual(resComp1.allowed, true);
+
+    const resComp2 = await checkCvAccess(userCompany2, studentBProfileId);
+    assert.strictEqual(resComp2.status, 403);
+    assert.strictEqual(resComp2.allowed, false);
+  });
+
   afterAll(async () => {
     if (userStudentA?.id) {
       await prisma.user.deleteMany({
@@ -229,6 +266,7 @@ describe("CV Authorization & Privacy Gate (RBAC)", () => {
               userCompany1.id,
               userCompany2.id,
               userCoordinator.id,
+              userAdmin.id,
             ],
           },
         },

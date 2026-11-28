@@ -1,46 +1,59 @@
 import { prisma } from "@/lib/prisma";
+import { PlacementStatus } from "@prisma/client";
+
+const ACTIVE_PLACEMENT_STATUSES: PlacementStatus[] = [
+  PlacementStatus.PENDING_CONFIRMATION,
+  PlacementStatus.CONFIRMED,
+];
 
 /**
  * Verifică dacă o companie are permisiunea legală (GDPR / Privacy Gate)
  * de a accesa CV-ul complet și datele de contact directe ale unui student.
- * 
+ *
  * REGULĂ DE SECURITATE STRICTĂ (P14):
  * O firmă poate accesa CV-ul și datele de contact ale unui student EXCLUSIV
  * dacă studentul a adăugat cel puțin o ofertă a acelei companii în preferințele sale
- * (StudentPreference). Dacă studentul nu a aplicat / nu a adăugat oferta în preferințe,
- * accesul este strict interzis.
+ * (StudentPreference) SAU este plasat activ la o ofertă a acelei companii (Placement).
  */
 export async function canCompanyAccessStudentCv(
   companyProfileId: string,
   studentId: string,
   targetOfferId?: string
 ): Promise<boolean> {
-  if (targetOfferId) {
-    // Verifică dacă studentul a inclus oferta specifică în preferințele sale
-    const preference = await prisma.studentPreference.findFirst({
-      where: {
-        offerId: targetOfferId,
-        studentId: studentId,
-        offer: {
-          companyId: companyProfileId,
-        },
-      },
-    });
+  const offerScope = targetOfferId ? { offerId: targetOfferId } : {};
 
-    return !!preference;
-  }
-
-  // Verifică dacă studentul a adăugat oricare dintre ofertele acestei companii în preferințe
+  // 1. Verifică dacă studentul a inclus oferta/ofertele acestei companii în preferințele sale
   const preference = await prisma.studentPreference.findFirst({
     where: {
-      studentId: studentId,
+      ...offerScope,
+      studentId,
       offer: {
         companyId: companyProfileId,
       },
     },
+    select: { id: true },
   });
 
-  return !!preference;
+  if (preference) {
+    return true;
+  }
+
+  // 2. Verifică dacă studentul este plasat activ la o ofertă a acestei companii
+  const placement = await prisma.placement.findFirst({
+    where: {
+      ...offerScope,
+      studentId,
+      status: {
+        in: ACTIVE_PLACEMENT_STATUSES,
+      },
+      offer: {
+        companyId: companyProfileId,
+      },
+    },
+    select: { id: true },
+  });
+
+  return !!placement;
 }
 
 /**
