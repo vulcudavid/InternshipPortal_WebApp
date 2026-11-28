@@ -6,7 +6,8 @@ import path from "path";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getDomainForSpecialization } from "@/lib/specializations";
-import { ProficiencyLevel, UserRole, EngineeringDomain, PlacementStatus, NotificationType } from "@prisma/client";
+import { ProficiencyLevel, UserRole, EngineeringDomain, PlacementStatus, NotificationType, AuditActionType } from "@prisma/client";
+import { logAuditEvent } from "@/lib/audit";
 import { ensureStorageDirs, getPrivateCvPath } from "@/lib/storage";
 import { createNotification, notifyCoordinators } from "@/lib/notifications";
 
@@ -497,6 +498,26 @@ export async function refusePlacement(placementId: string) {
     title: "Loc de practică refuzat de student",
     message: `Studentul ${user.firstName} ${user.lastName} (${profile.specialization}, Gr. ${profile.group}) a refuzat locul repartizat la oferta "${placement.offer.title}" (${placement.offer.company.companyName}).`,
     type: NotificationType.PLACEMENT_CANCELLED,
+  });
+
+  await logAuditEvent({
+    actorId: user.id,
+    actionType: AuditActionType.SETTINGS_UPDATE,
+    targetEntity: `Placement:${placementId}`,
+    details: {
+      event: "PLACEMENT_REFUSED_BY_STUDENT",
+      before: {
+        status: placement.status,
+        studentId: profile.id,
+        offerId: placement.offerId,
+      },
+      after: {
+        status: PlacementStatus.REFUSED_BY_STUDENT,
+        studentId: profile.id,
+        offerId: placement.offerId,
+      },
+      reason: "Refuzat de către student",
+    },
   });
 
   revalidatePath("/");
