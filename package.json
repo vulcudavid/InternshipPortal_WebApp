@@ -29,7 +29,7 @@
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
-    "next": "^15.5.29",
+    "next": "^16.4.6",
     "nodemailer": "^10.6.1",
     "pdfkit": "^0.21.0",
     "prisma": "^6.4.1",
