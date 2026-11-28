@@ -225,8 +225,34 @@ Unde:
 - `getCoordinatorDashboardData()`: Agregare indicatori KPI (studenți eligibili, confirmate, în așteptare, nealocați, convenții lipsă, jurnale pe săptămâna curentă) și ultimele 50 de plasamente cu date relaționate.
 - `exportPlacementsCsv()`: Generare raport CSV cu toate plasamentele (fără date personale de contact GDPR: fără telefon/email).
 
-### 14.2 Anulare Plasament Firmă & Realocare Minimală (`src/app/actions/company.ts`)
+### 14.2 Anulare Plasament Firmă & Realocare Minimală (`src/app/actions/company.ts`, `src/app/actions/coordinator.ts`)
 - `cancelPlacementByCompany(placementId, reason)`: Firma anulează un plasament asociat ofertei sale (`CANCELLED_BY_COMPANY`) și declanșează `handleMinimalReallocation` pentru a găsi automat următorul candidat eligibil fără perturbarea studenților deja confirmați.
+- `runMinimalReallocationAction()`: Coordonatorul execută realocarea minimală pentru studenții `NEPLASAT` / `REFUSED_BY_STUDENT` / `CANCELLED_BY_COMPANY` fără a modifica plasamentele `CONFIRMED`.
+- `forceManualPlacement(studentId, offerId)`: Coordonatorul atribuie manual un student pe o ofertă cu locuri disponibile (păstrând studenții `CONFIRMED`), cu `AuditLog` și notificări.
+
+## 15. Contracte Endpoint-uri REST (`C-01` .. `C-15`, sincronizate cu `API.md`)
+
+| ID Contract | Metodă & Rută | Rol Necesar | Răspunsuri Principale |
+|---|---|---|---|
+| `C-01` | `GET / POST /api/auth/demo` | Public (doar dacă `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="true"`) | `200`, `400`, `403` (`DEMO_LOGIN_DISABLED`) |
+| `C-02` | `GET /api/cv/[studentId]` | `STUDENT` (propriu), `COMPANY_TUTOR` (Privacy Gate), `COORDINATOR`, `ADMIN` | `200` (`application/pdf`), `401`, `403`, `404` |
+| `C-03` | `GET /api/conventions/[conventionId]/download` | `STUDENT` (titular), `COMPANY_TUTOR` (ofertă), `COORDINATOR`, `ADMIN` | `200` (`application/pdf` / imagine), `401`, `403`, `404` |
+| `C-04` | `GET /api/conventions/[conventionId]/preview` | `STUDENT` (titular), `COMPANY_TUTOR` (ofertă), `COORDINATOR`, `ADMIN` | `200` (`text/html`), `401`, `403`, `404` |
+| `C-05` | `GET /api/admin/companies` | `ADMIN` | `200`, `403`, `500` |
+| `C-06` | `PATCH /api/admin/companies/[companyId]/status` | `ADMIN` | `200`, `400`, `403`, `404`, `500` |
+| `C-07` | `GET /api/admin/offers` | `ADMIN` | `200`, `403`, `500` |
+| `C-08` | `PATCH /api/admin/offers/[offerId]/status` | `ADMIN` (Twist P14 → `NEPLASAT` + notificări) | `200`, `400`, `403`, `404`, `500` |
+| `C-09` | `GET /api/admin/users` | `ADMIN` | `200`, `403`, `500` |
+| `C-10` | `PATCH /api/admin/users/[userId]/role` | `ADMIN` (protecție auto-demotare / ultimul admin) | `200`, `400`, `403`, `404`, `500` |
+| `C-11` | `PATCH /api/admin/users/[userId]/status` | `ADMIN` (protecție auto-dezactivare) | `200`, `400`, `403`, `404`, `500` |
+| `C-12` | `GET / PUT /api/admin/settings` | `ADMIN` (`requiredHours`, `tieBreakerRule`, `matchingStartAt`, `matchingEndAt`, `resetMatchingLock`) | `200`, `400`, `403`, `500` |
+| `C-13` | `POST /api/admin/gdpr/anonymize` | `ADMIN` (anonimizare GDPR Art. 17) | `200`, `400`, `403`, `404`, `500` |
+| `C-14` | `GET /api/admin/audit-logs` | `ADMIN` | `200`, `403`, `500` |
+| `C-15` | `GET /api/admin/notifications` | `ADMIN` | `200`, `403`, `500` |
+
+## 16. Contracte Blocare Matching & Domeniu (`src/lib/auth.ts`, `src/lib/settings.ts`)
+- **`isUlbsEmail(email)`** (`src/lib/auth.ts`): Acceptă exclusiv `domain === "ulbsibiu.ro"` (validat în `src/lib/auth-domain.test.ts`).
+- **`MatchingLock` (`SystemSettings`)**: `matchingStatus` (`IDLE` → `RUNNING` → `COMPLETED`) verificat atomic prin `updateMany({ where: { id: "global", matchingStatus: "IDLE" } })` în `runMatchingAction`, cu validare prealabilă a ferestrei `matchingStartAt`..`matchingEndAt` (testat în `src/lib/matching-lock.test.ts`).
 
 
 
