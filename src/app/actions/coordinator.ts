@@ -133,12 +133,16 @@ export async function runMatchingAction(): Promise<{
       preferences: s.preferences.map((p) => p.offerId),
     }));
 
-    // d. Citește ofertele active și clasamentele lor
+    // d. Citește ofertele active și clasamentele lor (cu fallback pe tieBreakerRule dacă applicantRanks este gol)
     const activeOffers = await prisma.internshipOffer.findMany({
       where: { status: OfferStatus.ACTIVE },
       include: {
         applicantRanks: {
           orderBy: { rank: "asc" },
+        },
+        preferences: {
+          orderBy: [{ createdAt: "asc" }, { studentId: "asc" }],
+          select: { studentId: true, createdAt: true },
         },
       },
     });
@@ -146,9 +150,22 @@ export async function runMatchingAction(): Promise<{
     const offersInput: OfferPreferences[] = activeOffers.map((offer) => {
       const alreadyConfirmed = confirmedCountPerOffer.get(offer.id) || 0;
       const remainingCapacity = Math.max(0, offer.slotsTotal - alreadyConfirmed);
-      const eligibleRanking = offer.applicantRanks
-        .map((r) => r.studentId)
-        .filter((sId) => !frozenStudentIds.has(sId));
+      const rawRanking =
+        offer.applicantRanks.length > 0
+          ? offer.applicantRanks.map((r) => r.studentId)
+          : [...offer.preferences]
+              .sort((a, b) => {
+                // APPLICATION_ORDER (și fallback determinist pentru ACADEMIC_SCORE fără coloană dedicată):
+                // crescător după createdAt al preferinței, apoi determinist după studentId
+                const timeDiff = a.createdAt.getTime() - b.createdAt.getTime();
+                if (timeDiff !== 0 && settings.tieBreakerRule) {
+                  return timeDiff;
+                }
+                return a.studentId.localeCompare(b.studentId);
+              })
+              .map((p) => p.studentId);
+
+      const eligibleRanking = rawRanking.filter((sId) => !frozenStudentIds.has(sId));
 
       return {
         offerId: offer.id,
@@ -365,28 +382,49 @@ export async function runMinimalReallocationAction(): Promise<{
   });
   const frozenStudentIds = new Set(confirmedPlacements.map((cp) => cp.studentId));
 
-  // b. Identificăm plasamentele refuzate sau anulate care lasă locuri vacante
-  const refusedPlacements = await prisma.placement.findMany({
+  // b. Identificăm plasamentele refuzate, anulate sau NEPLASAT (retragere ofertă)
+  const exceptionPlacements = await prisma.placement.findMany({
     where: {
       status: {
-        in: [PlacementStatus.REFUSED_BY_STUDENT, PlacementStatus.CANCELLED_BY_COORDINATOR],
+        in: [
+          PlacementStatus.REFUSED_BY_STUDENT,
+          PlacementStatus.CANCELLED_BY_COORDINATOR,
+          PlacementStatus.NEPLASAT,
+        ],
       },
     },
-    select: { id: true, studentId: true, offerId: true },
+    select: { id: true, studentId: true, offerId: true, status: true },
   });
+
+  const refusedPlacements = exceptionPlacements.filter(
+    (p) =>
+      p.status === PlacementStatus.REFUSED_BY_STUDENT ||
+      p.status === PlacementStatus.CANCELLED_BY_COORDINATOR
+  );
+  const neplasatPlacements = exceptionPlacements.filter(
+    (p) => p.status === PlacementStatus.NEPLASAT
+  );
+  const affectedOfferIds = [...new Set(neplasatPlacements.map((p) => p.offerId))];
 
   // c. Oferte active și preferințe candidați
   const activeOffers = await prisma.internshipOffer.findMany({
     where: { status: OfferStatus.ACTIVE },
     include: {
       applicantRanks: { orderBy: { rank: "asc" } },
+      preferences: {
+        orderBy: [{ createdAt: "asc" }, { studentId: "asc" }],
+        select: { studentId: true },
+      },
     },
   });
 
   const offersInput: OfferPreferences[] = activeOffers.map((o) => ({
     offerId: o.id,
     capacity: o.slotsTotal,
-    studentRanking: o.applicantRanks.map((r) => r.studentId),
+    studentRanking:
+      o.applicantRanks.length > 0
+        ? o.applicantRanks.map((r) => r.studentId)
+        : o.preferences.map((p) => p.studentId),
   }));
 
   const studentsWithPrefs = await prisma.studentProfile.findMany({
@@ -401,10 +439,34 @@ export async function runMinimalReallocationAction(): Promise<{
     preferences: s.preferences.map((p) => p.offerId),
   }));
 
-  let currentPlacements = [...confirmedPlacements];
+  const currentPlacements = [...confirmedPlacements];
   const allNewlyAssigned: { studentId: string; offerId: string }[] = [];
 
-  // d. Pentru fiecare plasament refuzat, rulăm realocarea minimală
+  // d.1. Pentru ofertele retrase (studenți în NEPLASAT), rulăm realocarea minimală per ofertă afectată
+  for (const affectedOfferId of affectedOfferIds) {
+    const affectedForOffer = neplasatPlacements
+      .filter((p) => p.offerId === affectedOfferId)
+      .map((p) => ({ studentId: p.studentId, offerId: p.offerId }));
+
+    const result = handleMinimalReallocation(
+      [...currentPlacements, ...affectedForOffer],
+      {
+        type: "COMPANY_WITHDREW_OFFER",
+        offerId: affectedOfferId,
+      },
+      offersInput,
+      studentsInput
+    );
+
+    for (const newMatch of result.newlyAssigned) {
+      if (!frozenStudentIds.has(newMatch.studentId)) {
+        allNewlyAssigned.push(newMatch);
+        currentPlacements.push(newMatch);
+      }
+    }
+  }
+
+  // d.2. Pentru fiecare plasament refuzat sau anulat, rulăm realocarea minimală
   for (const refused of refusedPlacements) {
     const result = handleMinimalReallocation(
       currentPlacements,
@@ -478,6 +540,7 @@ export async function runMinimalReallocationAction(): Promise<{
       before: {
         frozenConfirmedCount: confirmedPlacements.length,
         refusedOrCancelledCount: refusedPlacements.length,
+        neplasatCount: neplasatPlacements.length,
       },
       after: {
         newlyAssignedCount: allNewlyAssigned.length,

@@ -56,7 +56,7 @@ Conform deciziilor de arhitectură documentate în [DECISIONS.md](docs/agents/DE
 
 ---
 
-## 🗄️ Schema Bazei de Date (11 Tabele Relaționale)
+## 🗄️ Schema Bazei de Date (17 modele relaționale)
 
 Definită în [prisma/schema.prisma](prisma/schema.prisma) și detaliată în [CONTRACTS.md](docs/agents/CONTRACTS.md):
 
