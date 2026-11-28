@@ -28,8 +28,13 @@ interface CoordinatorDashboardProps {
 }
 
 export function CoordinatorDashboard({ user, data }: CoordinatorDashboardProps) {
-  const { stats, recentPlacements } = data;
+  const { stats, recentPlacements, matchingSettings } = data;
   const [activeFilter, setActiveFilter] = useState<"ALL" | "CONFIRMED" | "PENDING" | "UNPLACED">("ALL");
+
+  const executorLabel = matchingSettings.executedBy
+    ? `${matchingSettings.executedBy.firstName} ${matchingSettings.executedBy.lastName}`.trim() ||
+      matchingSettings.executedBy.email
+    : null;
 
   const placementRate =
     stats.totalEligibleStudents > 0
@@ -61,8 +66,45 @@ export function CoordinatorDashboard({ user, data }: CoordinatorDashboardProps) 
         <div className="flex flex-wrap items-center gap-3">
           <ExportCsvButton />
           <MinimalReallocationButton />
-          <RunMatchingButton />
+          <RunMatchingButton matchingSettings={matchingSettings} />
         </div>
+      </div>
+
+      {/* ── Status Fereastră & Lock Global Matching ────────────────────────── */}
+      <div className="bg-[#0B1221]/88 backdrop-blur-xl rounded-xl px-5 py-3.5 border border-sky-400/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-bold text-slate-300 uppercase tracking-wider">
+            Stare Matching Global:
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full font-bold border ${
+              matchingSettings.matchingStatus === "COMPLETED"
+                ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/40"
+                : matchingSettings.matchingStatus === "RUNNING"
+                ? "bg-amber-950/60 text-amber-300 border-amber-500/40"
+                : "bg-sky-950/60 text-sky-300 border-sky-500/40"
+            }`}
+          >
+            {matchingSettings.matchingStatus}
+          </span>
+          <span className="text-slate-400">
+            Fereastră:{" "}
+            <strong className="text-slate-200">
+              {matchingSettings.matchingStartAt && matchingSettings.matchingEndAt
+                ? `${new Date(matchingSettings.matchingStartAt).toLocaleString("ro-RO")} – ${new Date(matchingSettings.matchingEndAt).toLocaleString("ro-RO")}`
+                : "Neconfigurată (setați în Setări Admin)"}
+            </strong>
+          </span>
+        </div>
+
+        {executorLabel && matchingSettings.executedAt && (
+          <div className="text-slate-400">
+            Executat de <strong className="text-sky-300">{executorLabel}</strong> la{" "}
+            <strong className="text-slate-200">
+              {new Date(matchingSettings.executedAt).toLocaleString("ro-RO")}
+            </strong>
+          </div>
+        )}
       </div>
 
       {/* ── Banner Notificare Plasamente În Așteptare ───────────────────────── */}

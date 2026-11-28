@@ -79,6 +79,12 @@ enum TieBreakerRule {
   ACADEMIC_SCORE
 }
 
+enum MatchingStatus {
+  IDLE
+  RUNNING
+  COMPLETED
+}
+
 enum ConventionStatus {
   DRAFT
   GENERATED
@@ -113,6 +119,7 @@ model User {
   companyProfile CompanyProfile?
   auditLogs      AuditLog[]        @relation("AuditActor")
   notifications  Notification[]
+  executedMatchings SystemSettings[] @relation("MatchingExecutor")
 
   @@map("users")
 }
@@ -371,10 +378,16 @@ model FinalEvaluation {
 
 // 15. Setări Globale de Sistem
 model SystemSettings {
-  id             String         @id @default("global")
-  requiredHours  Int            @default(120) @map("required_hours")
-  tieBreakerRule TieBreakerRule @default(APPLICATION_ORDER) @map("tie_breaker_rule")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
+  id              String         @id @default("global")
+  requiredHours   Int            @default(120) @map("required_hours")
+  tieBreakerRule  TieBreakerRule @default(APPLICATION_ORDER) @map("tie_breaker_rule")
+  matchingStartAt DateTime?      @map("matching_start_at")
+  matchingEndAt   DateTime?      @map("matching_end_at")
+  matchingStatus  MatchingStatus @default(IDLE) @map("matching_status")
+  executedById    String?        @map("executed_by_id")
+  executedBy      User?          @relation("MatchingExecutor", fields: [executedById], references: [id], onDelete: SetNull)
+  executedAt      DateTime?      @map("executed_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
 
   @@map("system_settings")
 }

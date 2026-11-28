@@ -297,3 +297,27 @@ Pentru a asigura autenticitatea identității studenților din cadrul Universit�
 6. **Validare Automată prin Teste**:
    - Suită completă de teste unitare în `src/lib/email-verification.test.ts` (7 scenarii: înregistrare student cu cod hash-uit, blocare login fără verificare, verificare cu cod valid/greșit/expirat, retrimitere cod și respectare cooldown de 60 secunde).
 
+
+## ADR-010: Blocare Atomică a Rulării Globale de Matching și Validarea Ferestrei de Timp
+
+- **Data**: 2026-11-29
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+Algoritmul global Gale-Shapley (`runMatchingAction`) trebuie executat o singură dată într-o fereastră de timp configurată de administrator, prevenind condițiile de cursă (race conditions) atunci când doi coordonatori apasă simultan butonul de rulare, și blocând re-rulările globale după finalizare fără a afecta excepțiile punctuale (`runMinimalReallocationAction`, `forceManualPlacement`, retragere ofertă sau refuz student).
+
+### 2. Decizia de Arhitectură
+1. **Extindere `SystemSettings` (`prisma/schema.prisma`)**:
+   - Adăugare enum `MatchingStatus { IDLE, RUNNING, COMPLETED }` și câmpurile `matchingStartAt`, `matchingEndAt`, `matchingStatus`, `executedById` (relație către `User`), `executedAt`.
+   - Migrare dedicată: `20261129000500_add_matching_lock_and_window`.
+2. **Validare Fereastră de Timp pe Server (`runMatchingAction`)**:
+   - Dacă `matchingStartAt` / `matchingEndAt` lipsesc sau `now < matchingStartAt` ori `now > matchingEndAt`, cererea este respinsă cu mesaj explicit în română.
+3. **Blocare Atomică în PostgreSQL**:
+   - Update condiționat `prisma.systemSettings.updateMany({ where: { id: "global", matchingStatus: "IDLE" }, data: { matchingStatus: "RUNNING", executedById, executedAt } })`.
+   - Dacă `count === 0`, se citește starea curentă + numele coordonatorului din `executedBy` și se aruncă eroare cu numele coordonatorului și ora execuției.
+   - La finalizarea cu succes: tranziție la `COMPLETED` și înregistrare în `AuditLog`; la eroare neașteptată: rollback la `IDLE` pentru a preveni blocarea permanentă.
+4. **Continuitatea Excepțiilor Punctuale**:
+   - `runMinimalReallocationAction`, `forceManualPlacement`, `cancelPlacementByCompany`, `refusePlacement` și `PATCH /api/admin/offers/[offerId]/status` rămân complet operaționale și după `COMPLETED`.
+
+
