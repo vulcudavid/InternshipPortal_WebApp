@@ -25,13 +25,16 @@ export async function PUT(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { requiredHours, tieBreakerRule } = body;
+    const { requiredHours, tieBreakerRule, matchingStartAt, matchingEndAt, resetMatchingLock } = body;
 
     const previousSettings = await getSystemSettings();
 
     const updated = await updateSystemSettings({
       requiredHours: requiredHours !== undefined ? Number(requiredHours) : undefined,
       tieBreakerRule: tieBreakerRule as TieBreakerRule | undefined,
+      matchingStartAt,
+      matchingEndAt,
+      resetMatchingLock: Boolean(resetMatchingLock),
     });
 
     await logAuditEvent({
@@ -42,11 +45,18 @@ export async function PUT(request: NextRequest) {
         previous: {
           requiredHours: previousSettings.requiredHours,
           tieBreakerRule: previousSettings.tieBreakerRule,
+          matchingStartAt: previousSettings.matchingStartAt,
+          matchingEndAt: previousSettings.matchingEndAt,
+          matchingStatus: previousSettings.matchingStatus,
         },
         updated: {
           requiredHours: updated.requiredHours,
           tieBreakerRule: updated.tieBreakerRule,
+          matchingStartAt: updated.matchingStartAt,
+          matchingEndAt: updated.matchingEndAt,
+          matchingStatus: updated.matchingStatus,
         },
+        resetMatchingLock: Boolean(resetMatchingLock),
       },
     });
 

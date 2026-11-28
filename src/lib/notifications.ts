@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { NotificationType, UserRole } from "@prisma/client";
+import { NotificationType, Prisma, UserRole } from "@prisma/client";
 
 export interface CreateNotificationParams {
   userId: string;
@@ -49,7 +49,7 @@ export async function notifyCoordinators({
 
   if (coordinators.length === 0) return [];
 
-  const createdNotifications = await prisma.$transaction(
+  const results = await Promise.allSettled(
     coordinators.map((coord) =>
       prisma.notification.create({
         data: {
@@ -61,6 +61,17 @@ export async function notifyCoordinators({
       })
     )
   );
+
+  const createdNotifications = [];
+  for (const res of results) {
+    if (res.status === "fulfilled") {
+      createdNotifications.push(res.value);
+    } else if (
+      !(res.reason instanceof Prisma.PrismaClientKnownRequestError && res.reason.code === "P2003")
+    ) {
+      throw res.reason;
+    }
+  }
 
   return createdNotifications;
 }

@@ -2,10 +2,11 @@
 
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { UserRole, PlacementStatus, OfferStatus, ConventionStatus, WorkLogStatus, NotificationType, AuditActionType } from "@prisma/client";
+import { UserRole, PlacementStatus, OfferStatus, ConventionStatus, WorkLogStatus, NotificationType, AuditActionType, MatchingStatus } from "@prisma/client";
 import { runGaleShapley, handleMinimalReallocation, OfferPreferences, StudentPreferences } from "@/lib/matching";
 import { createNotification } from "@/lib/notifications";
 import { logAuditEvent } from "@/lib/audit";
+import { getSystemSettings } from "@/lib/settings";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -32,113 +33,217 @@ export async function runMatchingAction(): Promise<{
   updated: number;
   unassigned: string[];
 }> {
-  await requireCoordinatorProfile();
+  const { user } = await requireCoordinatorProfile();
+  const now = new Date();
 
-  // a. Citește studenții cu preferințe ordonate
-  const studentsWithPrefs = await prisma.studentProfile.findMany({
-    where: {
-      preferences: { some: {} },
-    },
-    include: {
-      preferences: {
-        orderBy: { rank: "asc" },
-      },
-    },
-  });
+  // 0. Asigurăm existența înregistrării globale și validăm fereastra de timp
+  const settings = await getSystemSettings();
 
-  // b. Citește studenții deja confirmați (D-005: înghețați, nu sunt atinși de re-rulare)
-  const confirmedPlacements = await prisma.placement.findMany({
-    where: { status: PlacementStatus.CONFIRMED },
-    select: { studentId: true, offerId: true },
-  });
-
-  const frozenStudentIds = new Set(confirmedPlacements.map((cp) => cp.studentId));
-
-  // Capacități deja ocupate de studenții confirmați
-  const confirmedCountPerOffer = new Map<string, number>();
-  for (const cp of confirmedPlacements) {
-    confirmedCountPerOffer.set(cp.offerId, (confirmedCountPerOffer.get(cp.offerId) || 0) + 1);
+  if (!settings.matchingStartAt || !settings.matchingEndAt) {
+    throw new Error(
+      "Fereastra de timp pentru rularea globală a matching-ului nu este configurată. Setați intervalul în Setări Admin."
+    );
   }
 
-  // c. Filtrează studenții eligibili pentru această rundă
-  const eligibleStudents = studentsWithPrefs.filter((s) => !frozenStudentIds.has(s.id));
-  const studentsInput: StudentPreferences[] = eligibleStudents.map((s) => ({
-    studentId: s.id,
-    preferences: s.preferences.map((p) => p.offerId),
-  }));
+  if (now < settings.matchingStartAt) {
+    throw new Error(
+      `Rularea globală a matching-ului nu este încă permisă. Fereastra se deschide la ${settings.matchingStartAt.toLocaleString("ro-RO")}.`
+    );
+  }
 
-  // d. Citește ofertele active și clasamentele lor
-  const activeOffers = await prisma.internshipOffer.findMany({
-    where: { status: OfferStatus.ACTIVE },
-    include: {
-      applicantRanks: {
-        orderBy: { rank: "asc" },
-      },
+  if (now > settings.matchingEndAt) {
+    throw new Error(
+      `Fereastra de timp pentru rularea globală a matching-ului s-a încheiat la ${settings.matchingEndAt.toLocaleString("ro-RO")}.`
+    );
+  }
+
+  // 0.1 Blocare atomică în PostgreSQL (primul venit, primul servit)
+  const lockResult = await prisma.systemSettings.updateMany({
+    where: {
+      id: "global",
+      matchingStatus: MatchingStatus.IDLE,
+    },
+    data: {
+      matchingStatus: MatchingStatus.RUNNING,
+      executedById: user.id,
+      executedAt: now,
     },
   });
 
-  const offersInput: OfferPreferences[] = activeOffers.map((offer) => {
-    const alreadyConfirmed = confirmedCountPerOffer.get(offer.id) || 0;
-    const remainingCapacity = Math.max(0, offer.slotsTotal - alreadyConfirmed);
-    const eligibleRanking = offer.applicantRanks
-      .map((r) => r.studentId)
-      .filter((sId) => !frozenStudentIds.has(sId));
+  if (lockResult.count === 0) {
+    const current = await prisma.systemSettings.findUnique({
+      where: { id: "global" },
+      include: {
+        executedBy: {
+          select: { firstName: true, lastName: true, email: true },
+        },
+      },
+    });
 
-    return {
-      offerId: offer.id,
-      capacity: remainingCapacity,
-      studentRanking: eligibleRanking,
-    };
-  });
+    const executorName =
+      `${current?.executedBy?.firstName ?? ""} ${current?.executedBy?.lastName ?? ""}`.trim() ||
+      current?.executedBy?.email ||
+      "un alt coordonator";
+    const execTime = current?.executedAt
+      ? current.executedAt.toLocaleString("ro-RO")
+      : "necunoscută";
 
-  // e. Rulare Gale-Shapley (Deferred Acceptance)
-  const result = runGaleShapley(studentsInput, offersInput);
+    if (current?.matchingStatus === MatchingStatus.RUNNING) {
+      throw new Error(
+        `Matching-ul global este deja în curs de execuție de către ${executorName} (pornit la ${execTime}).`
+      );
+    }
 
-  // f. Persistență tranzacțională în DB
-  let created = 0;
-  let updated = 0;
+    throw new Error(
+      `Matching-ul global a fost deja executat de către ${executorName} la ${execTime}. Pentru ajustări punctuale folosiți Realocare Minimală sau Forțare Manuală.`
+    );
+  }
 
-  await prisma.$transaction(async (tx) => {
-    for (const alloc of result.allocations) {
-      const existing = await tx.placement.findUnique({
-        where: { studentId: alloc.studentId },
-      });
+  try {
+    // a. Citește studenții cu preferințe ordonate
+    const studentsWithPrefs = await prisma.studentProfile.findMany({
+      where: {
+        preferences: { some: {} },
+      },
+      include: {
+        preferences: {
+          orderBy: { rank: "asc" },
+        },
+      },
+    });
 
-      if (existing) {
-        // Dacă nu este CONFIRMED, îl actualizăm cu noul rezultat
-        if (existing.status !== PlacementStatus.CONFIRMED) {
-          await tx.placement.update({
-            where: { studentId: alloc.studentId },
+    // b. Citește studenții deja confirmați (D-005: înghețați, nu sunt atinși de re-rulare)
+    const confirmedPlacements = await prisma.placement.findMany({
+      where: { status: PlacementStatus.CONFIRMED },
+      select: { studentId: true, offerId: true },
+    });
+
+    const frozenStudentIds = new Set(confirmedPlacements.map((cp) => cp.studentId));
+
+    // Capacități deja ocupate de studenții confirmați
+    const confirmedCountPerOffer = new Map<string, number>();
+    for (const cp of confirmedPlacements) {
+      confirmedCountPerOffer.set(cp.offerId, (confirmedCountPerOffer.get(cp.offerId) || 0) + 1);
+    }
+
+    // c. Filtrează studenții eligibili pentru această rundă
+    const eligibleStudents = studentsWithPrefs.filter((s) => !frozenStudentIds.has(s.id));
+    const studentsInput: StudentPreferences[] = eligibleStudents.map((s) => ({
+      studentId: s.id,
+      preferences: s.preferences.map((p) => p.offerId),
+    }));
+
+    // d. Citește ofertele active și clasamentele lor
+    const activeOffers = await prisma.internshipOffer.findMany({
+      where: { status: OfferStatus.ACTIVE },
+      include: {
+        applicantRanks: {
+          orderBy: { rank: "asc" },
+        },
+      },
+    });
+
+    const offersInput: OfferPreferences[] = activeOffers.map((offer) => {
+      const alreadyConfirmed = confirmedCountPerOffer.get(offer.id) || 0;
+      const remainingCapacity = Math.max(0, offer.slotsTotal - alreadyConfirmed);
+      const eligibleRanking = offer.applicantRanks
+        .map((r) => r.studentId)
+        .filter((sId) => !frozenStudentIds.has(sId));
+
+      return {
+        offerId: offer.id,
+        capacity: remainingCapacity,
+        studentRanking: eligibleRanking,
+      };
+    });
+
+    // e. Rulare Gale-Shapley (Deferred Acceptance)
+    const result = runGaleShapley(studentsInput, offersInput);
+
+    // f. Persistență tranzacțională în DB
+    let created = 0;
+    let updated = 0;
+
+    await prisma.$transaction(async (tx) => {
+      for (const alloc of result.allocations) {
+        const existing = await tx.placement.findUnique({
+          where: { studentId: alloc.studentId },
+        });
+
+        if (existing) {
+          // Dacă nu este CONFIRMED, îl actualizăm cu noul rezultat
+          if (existing.status !== PlacementStatus.CONFIRMED) {
+            await tx.placement.update({
+              where: { studentId: alloc.studentId },
+              data: {
+                offerId: alloc.offerId,
+                status: PlacementStatus.PENDING_CONFIRMATION,
+                matchedAt: new Date(),
+                cancelledAt: null,
+                cancelReason: null,
+              },
+            });
+            updated++;
+          }
+        } else {
+          await tx.placement.create({
             data: {
+              studentId: alloc.studentId,
               offerId: alloc.offerId,
               status: PlacementStatus.PENDING_CONFIRMATION,
               matchedAt: new Date(),
-              cancelledAt: null,
-              cancelReason: null,
             },
           });
-          updated++;
+          created++;
         }
-      } else {
-        await tx.placement.create({
-          data: {
-            studentId: alloc.studentId,
-            offerId: alloc.offerId,
-            status: PlacementStatus.PENDING_CONFIRMATION,
-            matchedAt: new Date(),
-          },
-        });
-        created++;
       }
-    }
-  });
+    });
 
-  revalidatePath("/");
-  return {
-    created,
-    updated,
-    unassigned: result.unassignedStudents,
-  };
+    // g. Finalizare atomică -> COMPLETED + AuditLog
+    await prisma.systemSettings.update({
+      where: { id: "global" },
+      data: { matchingStatus: MatchingStatus.COMPLETED },
+    });
+
+    await logAuditEvent({
+      actorId: user.id,
+      actionType: AuditActionType.SETTINGS_UPDATE,
+      targetEntity: "Matching:GlobalRun",
+      details: {
+        event: "GLOBAL_MATCHING_COMPLETED",
+        before: { matchingStatus: MatchingStatus.IDLE },
+        after: {
+          matchingStatus: MatchingStatus.COMPLETED,
+          created,
+          updated,
+          unassignedCount: result.unassignedStudents.length,
+        },
+        reason: "Execuție globală Gale-Shapley în fereastra activă",
+      },
+    });
+
+    revalidatePath("/");
+    return {
+      created,
+      updated,
+      unassigned: result.unassignedStudents,
+    };
+  } catch (error) {
+    // Revenire la IDLE în caz de eroare neașteptată pentru a nu bloca permanent sistemul
+    await prisma.systemSettings.updateMany({
+      where: {
+        id: "global",
+        matchingStatus: MatchingStatus.RUNNING,
+        executedById: user.id,
+      },
+      data: {
+        matchingStatus: MatchingStatus.IDLE,
+        executedById: null,
+        executedAt: null,
+      },
+    });
+    throw error;
+  }
 }
 
 /**
@@ -686,7 +791,22 @@ export async function getCoordinatorDashboardData() {
       cancelReason: s.placement?.cancelReason || null,
     }));
 
+  const systemSettings = await getSystemSettings();
+
   return {
+    matchingSettings: {
+      matchingStartAt: systemSettings.matchingStartAt ? systemSettings.matchingStartAt.toISOString() : null,
+      matchingEndAt: systemSettings.matchingEndAt ? systemSettings.matchingEndAt.toISOString() : null,
+      matchingStatus: systemSettings.matchingStatus,
+      executedAt: systemSettings.executedAt ? systemSettings.executedAt.toISOString() : null,
+      executedBy: systemSettings.executedBy
+        ? {
+            firstName: systemSettings.executedBy.firstName,
+            lastName: systemSettings.executedBy.lastName,
+            email: systemSettings.executedBy.email,
+          }
+        : null,
+    },
     stats: {
       totalEligibleStudents,
       totalConfirmed,

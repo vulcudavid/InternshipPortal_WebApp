@@ -12,9 +12,21 @@ export function SettingsTab({ onNotify }: Props) {
   const [tieBreakerRule, setTieBreakerRule] = useState<"APPLICATION_ORDER" | "ACADEMIC_SCORE">(
     "APPLICATION_ORDER"
   );
+  const [matchingStartAt, setMatchingStartAt] = useState<string>("");
+  const [matchingEndAt, setMatchingEndAt] = useState<string>("");
+  const [matchingStatus, setMatchingStatus] = useState<"IDLE" | "RUNNING" | "COMPLETED">("IDLE");
+  const [executedAt, setExecutedAt] = useState<string | null>(null);
+  const [executedByLabel, setExecutedByLabel] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const toLocalDateTimeInput = (iso: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   const fetchSettings = async () => {
     setLoading(true);
@@ -27,6 +39,16 @@ export function SettingsTab({ onNotify }: Props) {
       if (data.settings) {
         setRequiredHours(data.settings.requiredHours);
         setTieBreakerRule(data.settings.tieBreakerRule);
+        setMatchingStartAt(toLocalDateTimeInput(data.settings.matchingStartAt));
+        setMatchingEndAt(toLocalDateTimeInput(data.settings.matchingEndAt));
+        setMatchingStatus(data.settings.matchingStatus ?? "IDLE");
+        setExecutedAt(data.settings.executedAt ?? null);
+        setExecutedByLabel(
+          data.settings.executedBy
+            ? `${data.settings.executedBy.firstName} ${data.settings.executedBy.lastName}`.trim() ||
+                data.settings.executedBy.email
+            : null
+        );
         setUpdatedAt(data.settings.updatedAt);
       }
     } catch (err: any) {
@@ -56,6 +78,8 @@ export function SettingsTab({ onNotify }: Props) {
         body: JSON.stringify({
           requiredHours: Number(requiredHours),
           tieBreakerRule,
+          matchingStartAt: matchingStartAt ? new Date(matchingStartAt).toISOString() : null,
+          matchingEndAt: matchingEndAt ? new Date(matchingEndAt).toISOString() : null,
         }),
       });
 
@@ -69,10 +93,31 @@ export function SettingsTab({ onNotify }: Props) {
         "success"
       );
       if (data.settings) {
+        setMatchingStatus(data.settings.matchingStatus ?? "IDLE");
+        setExecutedAt(data.settings.executedAt ?? null);
         setUpdatedAt(data.settings.updatedAt);
       }
     } catch (err: any) {
       onNotify(err.message || "Eroare la salvarea setărilor.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetMatchingLock = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resetMatchingLock: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Eroare la resetarea lock-ului.");
+      onNotify("Lock-ul global de matching a fost resetat la IDLE.", "success");
+      await fetchSettings();
+    } catch (err: any) {
+      onNotify(err.message || "Eroare la resetarea lock-ului.", "error");
     } finally {
       setSaving(false);
     }
@@ -206,6 +251,68 @@ export function SettingsTab({ onNotify }: Props) {
                   </div>
                 </label>
               </div>
+            </div>
+
+            {/* 3. Fereastră de Timp & Lock Matching Global */}
+            <div className="bg-[#070D19]/60 border border-sky-500/20 rounded-xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Fereastră & Blocare Atomică Matching Global
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Intervalul calendaristic în care coordonatorul poate executa o singură dată algoritmul global Gale-Shapley.
+                  </p>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full border border-sky-500/30 bg-sky-950/50 text-sky-300">
+                  Status: {matchingStatus}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Deschidere Fereastră (matchingStartAt)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={matchingStartAt}
+                    onChange={(e) => setMatchingStartAt(e.target.value)}
+                    className="w-full text-xs bg-[#040812] border border-sky-500/30 rounded-lg px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Închidere Fereastră (matchingEndAt)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={matchingEndAt}
+                    onChange={(e) => setMatchingEndAt(e.target.value)}
+                    className="w-full text-xs bg-[#040812] border border-sky-500/30 rounded-lg px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+
+              {(executedByLabel || matchingStatus !== "IDLE") && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-[#040812]/60 p-3 rounded-lg border border-sky-500/15">
+                  <span>
+                    {executedByLabel && executedAt
+                      ? `Executat de ${executedByLabel} la ${new Date(executedAt).toLocaleString("ro-RO")}`
+                      : `Stare curentă: ${matchingStatus}`}
+                  </span>
+                  {matchingStatus !== "IDLE" && (
+                    <button
+                      type="button"
+                      onClick={handleResetMatchingLock}
+                      disabled={saving}
+                      className="px-3 py-1 rounded-lg border border-amber-500/40 bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 font-semibold transition cursor-pointer"
+                    >
+                      Resetează Lock la IDLE (Admin)
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Footer Formular */}
