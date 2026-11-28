@@ -321,3 +321,24 @@ Algoritmul global Gale-Shapley (`runMatchingAction`) trebuie executat o singură
    - `runMinimalReallocationAction`, `forceManualPlacement`, `cancelPlacementByCompany`, `refusePlacement` și `PATCH /api/admin/offers/[offerId]/status` rămân complet operaționale și după `COMPLETED`.
 
 
+## ADR-011: Variabile Personale P14, Generare PDF Nativă cu PDFKit și Restricție Strictă `@ulbsibiu.ro`
+
+- **Data**: 2026-11-29
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Variabile Personale P14
+Pe lângă algoritmul Gale-Shapley și blocarea concurentă (`ADR-010`), configurația P14 pentru Facultatea de Inginerie ULBS introduce parametri configurabili, reguli de validare a pontajului, restricție de domeniu instituțional și generare PDF fără dependențe binare externe.
+
+### 2. Decizii Adoptate
+1. **Regula de Departajare (`TieBreakerRule` în `SystemSettings`)**:
+   - Enum `TieBreakerRule { APPLICATION_ORDER, ACADEMIC_SCORE }`, implicit `APPLICATION_ORDER`, configurabilă de Admin prin `PUT /api/admin/settings` (`src/lib/settings.ts`).
+2. **Pragul de Ore (`requiredHours`) și Validarea Pontajului (`WorkLog`)**:
+   - `SystemSettings.requiredHours` este configurabil (implicit `90` ore în `prisma/seed.ts` conform convenției oficiale Licență ULBS 2026–2027; fallback `120` în `src/lib/settings.ts`).
+   - Intrările `WorkLog` acceptă `1..12` ore întregi per intrare și necesită validarea tutorelui (`VALIDATED_TUTOR` / `REJECTED`) în `src/app/actions/work-log.ts`.
+3. **Restricția de Domeniu `@ulbsibiu.ro`**:
+   - Funcția `isUlbsEmail` (`src/lib/auth.ts`) acceptă exclusiv domeniul exact `ulbsibiu.ro` (subdomeniul inexistent `@student.ulbsibiu.ro` a fost eliminat în commit `8a53522` și testat în `src/lib/auth-domain.test.ts`).
+4. **Generare PDF Nativă cu PDFKit (înlocuire LibreOffice din `ADR-006`)**:
+   - `src/lib/pdf/generate-convention-pdf.ts` și `src/lib/conventions/generator.ts` generează direct în Node.js convenția oficială ULBS pe 5 pagini A4 folosind `pdfkit` și fonturile `Roboto-Regular.ttf` / `Roboto-Bold.ttf` (diacritice UTF-8 complete), eliminând dependența de `soffice --headless` în containerele Docker și Railway.
+
+

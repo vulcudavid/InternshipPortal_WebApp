@@ -266,3 +266,68 @@
 **Decizii luate / ADR**: Conformitate 100% cu șablonul administrativ ULBS și simplificare vizuală a primului ecran pentru utilizatori.
 **Fișiere modificate**: `src/lib/pdf/generate-convention-pdf.ts`, `src/lib/conventions/template-html.ts`, `src/app/page.tsx`, `docs/images/sample-conventie.pdf`, `docs/images/conventie-pdf-preview.png`, `AI_LOG.md`
 **Status final**: ✅ done
+
+---
+
+### S-014 | 2026-11-28 | Antigravity / Claude | Autor: Agent AI & David Vulcu
+**Scop sesiune**: Configurare CI GitHub Actions, ESLint, Dependabot și fix securitate CV anti-IDOR (Issues #11, #13).
+**Unealtă / Prompt**: Prompt pe repo pentru workflow CI (`.github/workflows/`), audit anti-IDOR pe endpoint-ul CV și izolare teste concurente.
+**Ce a generat AI-ul**:
+- Configurare GitHub Actions ESLint + Vitest + Next.js build (`4d78050`).
+- Verificare anti-IDOR extinsă pe `GET /api/cv/[studentId]` și izolare date de test în `src/lib/privacy.test.ts` (`1c67a56`, `e849b36`).
+- Mutare `prisma` în `dependencies` în `package.json` pentru startup-ul pe Railway (`17793c4`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Inițial `privacy.test.ts` folosea emailuri statice care puteau intra în coliziune la rulare paralelă în CI; corectat prin prefixe unice per test (`e849b36`).
+- `prisma` era doar în `devDependencies`, ceea ce bloca `prisma migrate deploy` la pornirea în producție pe Railway; mutat în `dependencies` (`17793c4`).
+**Validare**: Validat prin `src/lib/cv-auth.test.ts`, `src/lib/privacy.test.ts` și pipeline-ul CI GitHub Actions.
+**Status final**: ✅ done
+
+---
+
+### S-015 | 2026-11-28 | Antigravity | Autor: Agent AI & David Vulcu
+**Scop sesiune**: Implementare și testare exhaustivă Twist P14 (realocare minimală, forțare manuală, istoric audit) + eliminare domeniu inexistent `@student.ulbsibiu.ro` (Issues #12, #8).
+**Unealtă / Prompt**: Cerință pentru acoperirea completă a realocării minimale fără perturbarea plasamentelor `CONFIRMED` și curățarea validării domeniului studențesc.
+**Ce a generat AI-ul**:
+- `runMinimalReallocationAction` și `forceManualPlacement` în `src/app/actions/coordinator.ts`, plus 6 scenarii de test în `src/lib/twist-reallocation.test.ts` (`e77081c`).
+- Eliminarea `@student.ulbsibiu.ro` din `isUlbsEmail` (`src/lib/auth.ts`) și UI, plus teste dedicate în `src/lib/auth-domain.test.ts` (`8a53522`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Verificarea inițială accepta atât `@ulbsibiu.ro`, cât și `@student.ulbsibiu.ro` (domeniu care nu există în infrastructura ULBS); restrâns strict la `domain === "ulbsibiu.ro"` și verificat prin `auth-domain.test.ts`.
+**Validare**: 6 scenarii în `src/lib/twist-reallocation.test.ts` și teste de domeniu în `src/lib/auth-domain.test.ts`.
+**Status final**: ✅ done
+
+---
+
+### S-016 | 2026-11-29 | Antigravity | Autor: Agent AI & David Vulcu
+**Scop sesiune**: Blocare atomică a rulării globale de matching, fereastră de timp și remediere race condition `P2003` în notificări (Issue #7).
+**Unealtă / Prompt**: Implementare `MatchingStatus` (`IDLE`/`RUNNING`/`COMPLETED`), fereastră `matchingStartAt`/`matchingEndAt` și testare concurentă.
+**Ce a generat AI-ul**:
+- Extindere `SystemSettings` în `prisma/schema.prisma`, update condiționat atomic în `runMatchingAction` (`src/app/actions/coordinator.ts`) și suite de test în `src/lib/matching-lock.test.ts` (`920cccd`).
+- Fix race condition `P2003` în `notifyCoordinators` din `src/lib/notifications.ts` (`054fb5c`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- La rularea paralelă a testelor, un coordonator creat de un alt fișier de test putea fi șters între `findMany` și `notification.create`, provocând eroarea Prisma `P2003` (foreign key constraint). Corectat prin `Promise.allSettled` și ignorarea explicită a codului `P2003` în `notifyCoordinators`.
+**Validare**: Validat prin `src/lib/matching-lock.test.ts` și `ADR-010`.
+**Status final**: ✅ done
+
+---
+
+### S-017 | 2026-11-29 | Antigravity | Autor: Agent AI & David Vulcu
+**Scop sesiune**: Containerizare completă cu `Dockerfile` multi-stage și serviciu `app` în `docker-compose.yml` (Issue #14).
+**Unealtă / Prompt**: Adăugare `Dockerfile` multi-stage (deps, builder, runner) și integrare în `docker-compose.yml` pentru pornire locală cu `docker compose up -d --build`.
+**Ce a generat AI-ul**:
+- `Dockerfile` (Node 20 bookworm-slim, 3 stages, `prisma migrate deploy && exec npx next start`) și serviciul `app` + volumul `app_storage` în `docker-compose.yml` (`94df8f5`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- `next build` necesită variabile dummy `DATABASE_URL` și `AUTH_SECRET` în etapa `builder` pentru colectarea datelor de rută fără DB activă; adăugate în `Dockerfile`.
+**Validare**: Configurație Docker validată în `Dockerfile` și `docker-compose.yml`.
+**Status final**: ✅ done
+
+---
+
+### S-018 | 2026-11-29 | Antigravity | Autor: Agent AI | Author: David Vulcu
+**Scop sesiune**: Sincronizare și completare artefacte obligatorii de livrare P14 (Issue #10, branch `docs/delivery-artifacts`).
+**Unealtă / Prompt**: Audit complet al codului, rutelor API, testelor și istoricului Git pentru generarea/actualizarea `SUBMISSION.md`, `README.md`, `AI_LOG.md`, `INTERVIEW.md`, `API.md`, `CONTEXT.md`, `docs/agents/DECISIONS.md`, `docs/agents/CONTRACTS.md`, `docs/agents/ARCHITECTURE.md`.
+**Ce a generat AI-ul**:
+- Documentație sincronizată 1-la-1 cu codul real, dovezi cu căi exacte și intervale de linii, contracte `C-01`..`C-15` și validare cu `ledger-lint.py`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- `README.md` conținea referințe vechi la conturi demo inexistente în `seed.ts` și o linie duplicată în tabelul de mediu; `ADR-006` menționa încă LibreOffice în loc de PDFKit nativ. Corectate și marcate transparent câmpurile ce necesită completare manuală (`[DE COMPLETAT URL RAILWAY]`, notele din `INTERVIEW.md`).
+**Validare**: `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
+**Status final**: ✅ done
