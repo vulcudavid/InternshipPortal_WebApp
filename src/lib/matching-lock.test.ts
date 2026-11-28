@@ -34,6 +34,23 @@ describe("Matching Global Lock & Time Window (Issue #7)", () => {
       },
     });
     if (createdUserIds.length > 0) {
+      await prisma.notification.deleteMany({
+        where: { userId: { in: createdUserIds } },
+      });
+      await prisma.auditLog.deleteMany({
+        where: { actorId: { in: createdUserIds } },
+      });
+      await prisma.placement.deleteMany({
+        where: {
+          OR: [
+            { student: { userId: { in: createdUserIds } } },
+            { offer: { company: { userId: { in: createdUserIds } } } },
+          ],
+        },
+      });
+      await prisma.internshipOffer.deleteMany({
+        where: { company: { userId: { in: createdUserIds } } },
+      });
       await prisma.user.deleteMany({
         where: { id: { in: createdUserIds } },
       });
