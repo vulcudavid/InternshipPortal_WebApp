@@ -2,9 +2,10 @@
 
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { UserRole, PlacementStatus, OfferStatus, ConventionStatus, WorkLogStatus, NotificationType } from "@prisma/client";
+import { UserRole, PlacementStatus, OfferStatus, ConventionStatus, WorkLogStatus, NotificationType, AuditActionType } from "@prisma/client";
 import { runGaleShapley, handleMinimalReallocation, OfferPreferences, StudentPreferences } from "@/lib/matching";
 import { createNotification } from "@/lib/notifications";
+import { logAuditEvent } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -197,7 +198,7 @@ export async function cancelPlacementByCoordinator(
   placementId: string,
   reason?: string
 ): Promise<{ success: boolean }> {
-  await requireCoordinatorProfile();
+  const { user } = await requireCoordinatorProfile();
 
   const placement = await prisma.placement.findUnique({
     where: { id: placementId },
@@ -207,12 +208,34 @@ export async function cancelPlacementByCoordinator(
     throw new Error("Plasamentul specificat nu a fost găsit.");
   }
 
+  const trimmedReason = reason?.trim() || "Anulat de coordonator";
+
   await prisma.placement.update({
     where: { id: placementId },
     data: {
       status: PlacementStatus.CANCELLED_BY_COORDINATOR,
       cancelledAt: new Date(),
       cancelReason: reason?.trim() || null,
+    },
+  });
+
+  await logAuditEvent({
+    actorId: user.id,
+    actionType: AuditActionType.SETTINGS_UPDATE,
+    targetEntity: `Placement:${placementId}`,
+    details: {
+      event: "PLACEMENT_CANCELLED_BY_COORDINATOR",
+      before: {
+        status: placement.status,
+        studentId: placement.studentId,
+        offerId: placement.offerId,
+      },
+      after: {
+        status: PlacementStatus.CANCELLED_BY_COORDINATOR,
+        studentId: placement.studentId,
+        offerId: placement.offerId,
+      },
+      reason: trimmedReason,
     },
   });
 
@@ -228,7 +251,7 @@ export async function runMinimalReallocationAction(): Promise<{
   newlyAssignedCount: number;
   message: string;
 }> {
-  await requireCoordinatorProfile();
+  const { user } = await requireCoordinatorProfile();
 
   // a. Plasamentele CONFIRMED sunt strict protejate / înghețate
   const confirmedPlacements = await prisma.placement.findMany({
@@ -341,6 +364,24 @@ export async function runMinimalReallocationAction(): Promise<{
     });
   }
 
+  await logAuditEvent({
+    actorId: user.id,
+    actionType: AuditActionType.SETTINGS_UPDATE,
+    targetEntity: "Matching:MinimalReallocation",
+    details: {
+      event: "MINIMAL_REALLOCATION",
+      before: {
+        frozenConfirmedCount: confirmedPlacements.length,
+        refusedOrCancelledCount: refusedPlacements.length,
+      },
+      after: {
+        newlyAssignedCount: allNewlyAssigned.length,
+        newlyAssigned: allNewlyAssigned,
+      },
+      reason: "Realocare minimală pentru excepții umane fără afectarea studenților CONFIRMED",
+    },
+  });
+
   revalidatePath("/");
   return {
     newlyAssignedCount: allNewlyAssigned.length,
@@ -349,6 +390,118 @@ export async function runMinimalReallocationAction(): Promise<{
         ? `Realocarea minimală a asociat ${allNewlyAssigned.length} studenți pe locurile eliberate.`
         : "Nu au fost găsite noi potriviri compatibile pentru studenții nealocați.",
   };
+}
+
+/**
+ * 4.2 Forțare manuală pereche (Student <-> Ofertă) de către Coordonator
+ * Păstrează neatinși ceilalți studenți cu plasament CONFIRMED și salvează audit + notificări.
+ */
+export async function forceManualPlacement(
+  studentId: string,
+  offerId: string,
+  reason: string
+): Promise<{ success: boolean; placementId: string }> {
+  const { user } = await requireCoordinatorProfile();
+  const trimmedReason = reason?.trim();
+  if (!trimmedReason) {
+    throw new Error("Motivul forțării manuale a perechii este obligatoriu.");
+  }
+
+  const { placement, previousState, studentUserId, companyUserId, offerTitle, companyName, studentName } =
+    await prisma.$transaction(async (tx) => {
+      const student = await tx.studentProfile.findUnique({
+        where: { id: studentId },
+        include: { user: true, placement: true },
+      });
+      if (!student) {
+        throw new Error("Studentul specificat nu a fost găsit.");
+      }
+      if (student.placement?.status === PlacementStatus.CONFIRMED) {
+        throw new Error("Studentul are deja un plasament CONFIRMED și nu poate fi mutat.");
+      }
+
+      const offer = await tx.internshipOffer.findUnique({
+        where: { id: offerId },
+        include: {
+          company: true,
+          placements: {
+            where: { status: PlacementStatus.CONFIRMED },
+            select: { id: true, studentId: true },
+          },
+        },
+      });
+      if (!offer) {
+        throw new Error("Oferta specificată nu a fost găsită.");
+      }
+      if (offer.placements.length >= offer.slotsTotal) {
+        throw new Error("Oferta are deja toate locurile ocupate de studenți CONFIRMED.");
+      }
+
+      const prevState = student.placement
+        ? { offerId: student.placement.offerId, status: student.placement.status }
+        : null;
+
+      const now = new Date();
+      const upserted = await tx.placement.upsert({
+        where: { studentId },
+        create: {
+          studentId,
+          offerId,
+          status: PlacementStatus.CONFIRMED,
+          matchedAt: now,
+          confirmedAt: now,
+        },
+        update: {
+          offerId,
+          status: PlacementStatus.CONFIRMED,
+          matchedAt: now,
+          confirmedAt: now,
+          cancelledAt: null,
+          cancelReason: null,
+        },
+      });
+
+      return {
+        placement: upserted,
+        previousState: prevState,
+        studentUserId: student.userId,
+        companyUserId: offer.company.userId,
+        offerTitle: offer.title,
+        companyName: offer.company.companyName,
+        studentName: `${student.user.firstName} ${student.user.lastName}`,
+      };
+    });
+
+  await createNotification({
+    userId: studentUserId,
+    title: "Plasament atribuit manual de coordonator",
+    message: `Coordonatorul academic v-a repartizat manual la oferta "${offerTitle}" (${companyName}). Motiv: ${trimmedReason}`,
+    type: NotificationType.SYSTEM_ALERT,
+  });
+
+  await createNotification({
+    userId: companyUserId,
+    title: "Student repartizat manual la ofertă",
+    message: `Studentul ${studentName} a fost repartizat manual de coordonator la oferta "${offerTitle}". Motiv: ${trimmedReason}`,
+    type: NotificationType.SYSTEM_ALERT,
+  });
+
+  await logAuditEvent({
+    actorId: user.id,
+    actionType: AuditActionType.SETTINGS_UPDATE,
+    targetEntity: `Placement:${placement.id}`,
+    details: {
+      event: "MANUAL_PLACEMENT_OVERRIDE",
+      before: previousState,
+      after: { offerId, status: PlacementStatus.CONFIRMED },
+      studentId,
+      offerId,
+      reason: trimmedReason,
+    },
+  });
+
+  revalidatePath("/");
+  return { success: true, placementId: placement.id };
 }
 
 /**

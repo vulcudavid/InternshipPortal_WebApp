@@ -2,9 +2,10 @@
 
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { UserRole, EngineeringDomain, OfferStatus, PlacementStatus, NotificationType } from "@prisma/client";
+import { UserRole, EngineeringDomain, OfferStatus, PlacementStatus, NotificationType, AuditActionType } from "@prisma/client";
 import { handleMinimalReallocation, OfferPreferences, StudentPreferences } from "@/lib/matching";
 import { createNotification } from "@/lib/notifications";
+import { logAuditEvent } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -492,19 +493,22 @@ export async function cancelPlacementByCompany(
   success: boolean;
   newPlacementCreated: boolean;
 }> {
-  const { profile } = await requireCompanyProfile();
+  const { user, profile } = await requireCompanyProfile();
 
   const result = await prisma.$transaction(async (tx) => {
     const placement = await tx.placement.findUnique({
       where: { id: placementId },
       include: {
         offer: true,
+        student: { include: { user: true } },
       },
     });
 
     if (!placement || placement.offer.companyId !== profile.id) {
       throw new Error("Plasamentul specificat nu a fost găsit sau nu aparține companiei dumneavoastră.");
     }
+
+    const previousStatus = placement.status;
 
     // 1. Marcăm plasamentul ca anulat de către companie
     await tx.placement.update({
@@ -591,9 +595,44 @@ export async function cancelPlacementByCompany(
       newPlacementCreated = true;
     }
 
-    return { success: true, newPlacementCreated };
+    return {
+      success: true,
+      newPlacementCreated,
+      previousStatus,
+      cancelledStudentUserId: placement.student.userId,
+      cancelledStudentId: placement.studentId,
+      offerId: placement.offerId,
+      offerTitle: placement.offer.title,
+      newlyAssigned: minimalResult.newlyAssigned,
+    };
+  });
+
+  await createNotification({
+    userId: result.cancelledStudentUserId,
+    title: "Plasament anulat de companie",
+    message: `Plasamentul dumneavoastră la oferta "${result.offerTitle}" a fost anulat de companie.${reason?.trim() ? ` Motiv: ${reason.trim()}` : ""}`,
+    type: NotificationType.PLACEMENT_CANCELLED,
+  });
+
+  await logAuditEvent({
+    actorId: user.id,
+    actionType: AuditActionType.SETTINGS_UPDATE,
+    targetEntity: `Placement:${placementId}`,
+    details: {
+      event: "PLACEMENT_CANCELLED_BY_COMPANY",
+      before: {
+        status: result.previousStatus,
+        studentId: result.cancelledStudentId,
+        offerId: result.offerId,
+      },
+      after: {
+        status: PlacementStatus.CANCELLED_BY_COMPANY,
+        newlyAssigned: result.newlyAssigned,
+      },
+      reason: reason?.trim() || "Anulat de companie",
+    },
   });
 
   revalidatePath("/");
-  return result;
+  return { success: result.success, newPlacementCreated: result.newPlacementCreated };
 }
