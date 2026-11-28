@@ -66,13 +66,13 @@ export function verifyPassword(password: string, combinedHash: string): boolean 
 }
 
 /**
- * Verifică dacă adresa de email aparține domeniului instituțional ULBS (@ulbsibiu.ro sau subdomenii precum @student.ulbsibiu.ro)
+ * Verifică dacă adresa de email aparține domeniului instituțional ULBS (@ulbsibiu.ro)
  */
 export function isUlbsEmail(email: string): boolean {
   if (!email || !email.includes("@")) return false;
   const domain = email.toLowerCase().trim().split("@")[1];
   if (!domain) return false;
-  return domain === "ulbsibiu.ro" || domain.endsWith(".ulbsibiu.ro");
+  return domain === "ulbsibiu.ro";
 }
 
 /**
@@ -92,7 +92,7 @@ export async function registerStudent(params: {
 
   if (!isUlbsEmail(email)) {
     throw new Error(
-      "Înregistrarea studenților este permisă exclusiv cu adresa de email instituțională (@student.ulbsibiu.ro sau @ulbsibiu.ro)."
+      "Înregistrarea studenților este permisă exclusiv cu adresa de email instituțională (@ulbsibiu.ro)."
     );
   }
 

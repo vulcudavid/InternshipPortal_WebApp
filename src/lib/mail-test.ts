@@ -12,7 +12,7 @@ async function runMailTest() {
   }
 
   if (!targetEmail) {
-    console.error("❌ Te rugăm să specifici o adresă de destinație: npm run test:mail adresa@student.ulbsibiu.ro");
+    console.error("❌ Te rugăm să specifici o adresă de destinație: npm run test:mail adresa@ulbsibiu.ro");
     process.exit(1);
   }
 
