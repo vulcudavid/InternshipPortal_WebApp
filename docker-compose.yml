@@ -17,6 +17,26 @@ services:
       timeout: 5s
       retries: 5
 
+  app:
+    build: .
+    container_name: web2-lab-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgrespassword}@postgres:5432/${POSTGRES_DB:-web2_lab}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-cheie-secreta-locala-de-dezvoltare-ulbs-2026}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_ENABLE_DEMO_LOGIN: ${NEXT_PUBLIC_ENABLE_DEMO_LOGIN:-false}
+      STORAGE_PATH: /app/storage
+    volumes:
+      - app_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+    driver: local
+  app_storage:
     driver: local
