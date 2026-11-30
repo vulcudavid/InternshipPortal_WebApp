@@ -4,20 +4,36 @@ import fs from "fs";
 import { ConventionData } from "../conventions/types";
 
 /**
- * Configurează fontul cu suport complet UTF-8 pentru diacritice românești (ă, â, î, ș, ț, Ă, Â, Î, Ș, Ț, ş, ţ).
+ * Normalizează textul Unicode la NFC și înlocuiește vechile caractere românești
+ * cu sedilă (Ş, ş, Ţ, ţ) cu variantele standard cu virgulă dedesubt (Ș, ș, Ț, ț).
+ */
+export function normalizeRomanianText(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/\u015E/g, "\u0218")
+    .replace(/\u015F/g, "\u0219")
+    .replace(/\u0162/g, "\u021A")
+    .replace(/\u0163/g, "\u021B");
+}
+
+/**
+ * Configurează fontul TrueType (.ttf) cu suport complet UTF-8 pentru diacritice românești
+ * (ă, â, î, ș, ț, Ă, Â, Î, Ș, Ț). Nu folosește fallback pe fonturi standard (Helvetica).
  */
 function setupFonts(doc: typeof PDFDocument.prototype) {
   const fontsDir = path.join(process.cwd(), "src/lib/conventions/fonts");
   const regularPath = path.join(fontsDir, "Roboto-Regular.ttf");
   const boldPath = path.join(fontsDir, "Roboto-Bold.ttf");
 
-  if (fs.existsSync(regularPath) && fs.existsSync(boldPath)) {
-    doc.registerFont("Main", regularPath);
-    doc.registerFont("Main-Bold", boldPath);
-    return { regular: "Main", bold: "Main-Bold" };
+  if (!fs.existsSync(regularPath) || !fs.existsSync(boldPath)) {
+    throw new Error(
+      `Fonturile TrueType necesare pentru diacritice românești lipsesc din ${fontsDir} (Roboto-Regular.ttf / Roboto-Bold.ttf).`
+    );
   }
 
-  return { regular: "Helvetica", bold: "Helvetica-Bold" };
+  doc.registerFont("Main", regularPath);
+  doc.registerFont("Main-Bold", boldPath);
+  return { regular: "Main", bold: "Main-Bold" };
 }
 
 /**
@@ -68,7 +84,8 @@ function drawTable(
     doc.font(boldFont).fontSize(fontSize);
 
     for (let i = 0; i < headers.length; i++) {
-      const h = doc.heightOfString(headers[i], { width: colWidths[i] - (rowPadding * 2), align: "center" });
+      const headerText = normalizeRomanianText(headers[i] || "");
+      const h = doc.heightOfString(headerText, { width: colWidths[i] - (rowPadding * 2), align: "center" });
       if (h > maxHeaderHeight) maxHeaderHeight = h;
     }
     maxHeaderHeight += rowPadding * 2;
@@ -80,8 +97,9 @@ function drawTable(
 
     let cellX = startX;
     for (let i = 0; i < headers.length; i++) {
+      const headerText = normalizeRomanianText(headers[i] || "");
       doc.rect(cellX, currentY, colWidths[i], maxHeaderHeight).strokeColor("#000000").lineWidth(0.5).stroke();
-      doc.font(boldFont).fontSize(fontSize).fillColor("#000000").text(headers[i], cellX + rowPadding, currentY + rowPadding, {
+      doc.font(boldFont).fontSize(fontSize).fillColor("#000000").text(headerText, cellX + rowPadding, currentY + rowPadding, {
         width: colWidths[i] - (rowPadding * 2),
         align: "center",
       });
@@ -95,7 +113,7 @@ function drawTable(
   for (const row of rows) {
     let maxRowHeight = 0;
     for (let i = 0; i < row.length; i++) {
-      const text = row[i] || "";
+      const text = normalizeRomanianText(row[i] || "");
       const h = doc.heightOfString(text, { width: colWidths[i] - (rowPadding * 2), align: "left" });
       if (h > maxRowHeight) maxRowHeight = h;
     }
@@ -109,7 +127,7 @@ function drawTable(
     let cellX = startX;
     for (let i = 0; i < row.length; i++) {
       doc.rect(cellX, currentY, colWidths[i], maxRowHeight).strokeColor("#000000").lineWidth(0.5).stroke();
-      const text = row[i] || "";
+      const text = normalizeRomanianText(row[i] || "");
       if (text) {
         doc.font(regularFont).fontSize(fontSize).fillColor("#000000").text(text, cellX + rowPadding, currentY + rowPadding, {
           width: colWidths[i] - (rowPadding * 2),
@@ -191,6 +209,25 @@ export async function buildConventionPdfBuffer(data: ConventionData): Promise<Bu
       });
 
       const { regular, bold } = setupFonts(doc);
+
+      // Normalizăm automat orice text măsurat sau desenat în PDF (NFC + virgulă dedesubt pentru ș/ț)
+      const originalText = doc.text.bind(doc);
+      doc.text = ((text: string, ...args: unknown[]) => {
+        const normalized = typeof text === "string" ? normalizeRomanianText(text) : text;
+        return (originalText as (...a: unknown[]) => typeof doc)(normalized, ...args);
+      }) as typeof doc.text;
+
+      const originalHeightOfString = doc.heightOfString.bind(doc);
+      doc.heightOfString = ((text: string, ...args: unknown[]) => {
+        const normalized = typeof text === "string" ? normalizeRomanianText(text) : text;
+        return (originalHeightOfString as (...a: unknown[]) => number)(normalized, ...args);
+      }) as typeof doc.heightOfString;
+
+      const originalWidthOfString = doc.widthOfString.bind(doc);
+      doc.widthOfString = ((text: string, ...args: unknown[]) => {
+        const normalized = typeof text === "string" ? normalizeRomanianText(text) : text;
+        return (originalWidthOfString as (...a: unknown[]) => number)(normalized, ...args);
+      }) as typeof doc.widthOfString;
 
       const chunks: Buffer[] = [];
       doc.on("data", (chunk: Buffer) => chunks.push(chunk));

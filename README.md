@@ -84,6 +84,11 @@ Generatorul nativ Node.js bazat pe `pdfkit` produce documentul oficial al Conven
 - **ANEXA 1 (Portofoliu de practică)**: începe pe pagină nouă, cuprinde punctele 1–13, tabelul detaliat cu cele 4 categorii de competențe (cognitive, explicare/interpretare, instrumental-aplicative, atitudinale), tabelul nominal de evaluare și semnăturile oficiale.
 - **ANEXA 2 (Tabel nominal)**: începe pe pagină nouă, antet dedicat pentru anul universitar 2026-2027, tabelul cu 5 coloane (Nume student, Grupa, Semnătură student, Cadru didactic coordonator, Semnătură cadru didactic coordonator) și blocul Decan / Director.
 
+> **Notă tehnică (Diacritice UTF-8, Tabele & Producție):**
+> - *Problema identificată*: coruperea diacriticelor românești (`ă, ș, ț, Ă, Ș, Ț`) poate apărea dacă generatorul face fallback silențios către fonturile standard PDF (`Helvetica` / WinAnsi) atunci când fonturile TrueType nu sunt disponibile, respectiv dacă textul conține caractere NFD sau cu sedilă (`Ş/ş/Ţ/ţ`) în loc de virgulă dedesubt (`Ș/ș/Ț/ț`).
+> - *Soluția implementată*: în `src/lib/pdf/generate-convention-pdf.ts` a fost eliminat fallback-ul pe fonturi standard (impunând `Roboto-Regular.ttf` și `Roboto-Bold.ttf`), a fost introdus helper-ul `normalizeRomanianText` (normalizare NFC + conversie `Ş/ş/Ţ/ţ` -> `Ș/ș/Ț/ț`) aplicat atât la măsurare (`heightOfString` / `widthOfString`), cât și la randare (`text`), iar `drawTable` (Anexa 1, pct. 12) calculează dinamic înălțimea rândurilor și inserează pagină nouă înainte de depășirea marginii inferioare. Pentru rularea în producție (Docker / Railway), `Dockerfile` și `next.config.ts` (`outputFileTracingIncludes`) includ explicit `src/lib/conventions/fonts/` și `src/lib/conventions/assets/`.
+> - *Testare*: testele unitare fără DB din `src/lib/conventions/convention.test.ts` validează normalizarea și generarea buffer-ului PDF; rularea completă a suitei de integrare (`npm test`) necesită pornirea instanței locale PostgreSQL (`npm run db:up`).
+
 <div align="center">
   <img src="docs/images/conventie-pdf-preview.png" alt="Previzualizare Convenție de Practică ULBS PDF" width="700" style="border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15);" />
   <p><em>Figura 1: Previzualizarea Convenției Oficiale de Practică ULBS generată dinamic (100% conformă cu șablonul oficial Facultatea de Inginerie)</em></p>

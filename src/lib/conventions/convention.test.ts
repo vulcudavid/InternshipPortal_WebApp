@@ -8,7 +8,8 @@ import { promisify } from "util";
 import { describe, it } from "vitest";
 import prisma from "@/lib/prisma";
 import { generateConventionHtml } from "./template-html";
-import { generateConventionPdf } from "./generator";
+import { generateConventionPdf, buildConventionPdfBuffer } from "./generator";
+import { normalizeRomanianText } from "../pdf/generate-convention-pdf";
 import { ConventionData } from "./types";
 import { PlacementStatus, ConventionStatus, UserRole } from "@prisma/client";
 
@@ -65,6 +66,54 @@ describe("Convenție de Practică ULBS (PDF & Diacritice)", () => {
     assert.ok(html.includes("PORTOFOLIU DE PRACTICĂ"), "Trebuie să conțină titlul Portofoliului");
     assert.ok(html.includes("ANEXA 2"), "Trebuie să conțină ANEXA 2 (Tabel nominal)");
     assert.ok(html.includes("TABEL NOMINAL"), "Trebuie să conțină titlul Tabelului nominal");
+  });
+
+  it("normalizează diacriticele românești (NFC + conversie sedilă Ş/ş/Ţ/ţ -> virgulă dedesubt Ș/ș/Ț/ț)", () => {
+    const rawCedilla = "CONVEN\u0162IE pentru \u015Etefan P\u0103tra\u015Fcu \u0219i Maria Vin\u0163an";
+    const decomposedNfd = "a\u0306 i\u0302 a\u0302 s\u0326 t\u0326";
+    assert.strictEqual(
+      normalizeRomanianText(rawCedilla),
+      "CONVEN\u021AIE pentru \u0218tefan P\u0103tra\u0219cu \u0219i Maria Vin\u021Ban"
+    );
+    assert.strictEqual(normalizeRomanianText(decomposedNfd), "ă î â \u0219 \u021B");
+  });
+
+  it("generează buffer PDF nativ valid cu fonturi TrueType și diacritice românești fără DB", async () => {
+    const sampleData: ConventionData = {
+      conventionNumber: "ULBS-ING-2027-PDF0001",
+      dateStr: "19.11.2026",
+      facultyName: "Facultatea de Inginerie",
+      universityName: "Universitatea „Lucian Blaga” din Sibiu",
+      universityAddress: "str. Emil Cioran nr. 4, Sibiu",
+      decanName: "Prof.univ.dr.ing. Maria Vințan",
+      supervisorName: "Conf.univ.dr.ing. Cadru Supervizor",
+      supervisorPhone: "0269/217928",
+      supervisorEmail: "supervizor@ulbsibiu.ro",
+      companyName: "Compania Românească de Tehnologie SRL",
+      companyAddress: "Bd. Victoriei nr. 10",
+      companyCity: "Sibiu",
+      cuiCif: "RO12345678",
+      legalRepresentative: "Ion Georgescu",
+      tutorName: "Mihai Vlădescu",
+      tutorEmail: "tutor@crt.ro",
+      studentName: "Ștefan Pătrașcu",
+      specialization: "Calculatoare și Tehnologia Informației",
+      studyYear: 3,
+      group: "CTI-31",
+      periodStart: "05.07.2027",
+      periodEnd: "25.07.2027",
+      totalHours: 90,
+      dailyHours: 6,
+      workSchedule: "luni-vineri",
+      locationAddress: "Bd. Victoriei nr. 10, Sibiu",
+      offerTitle: "Dezvoltare Aplicații Web și Sisteme Distribuite",
+      creditsCount: 4,
+    };
+
+    const pdfBuffer = await buildConventionPdfBuffer(sampleData);
+    assert.ok(Buffer.isBuffer(pdfBuffer), "Rezultatul trebuie să fie Buffer");
+    assert.ok(pdfBuffer.length > 5000, `PDF-ul trebuie să aibă dimensiune validă (size: ${pdfBuffer.length})`);
+    assert.strictEqual(pdfBuffer.subarray(0, 5).toString("ascii"), "%PDF-", "Header-ul trebuie să fie %PDF-");
   });
 
   it("generează fișier PDF real nativ (fără LibreOffice) și îl salvează în storage/conventions/", async () => {
