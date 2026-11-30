@@ -331,3 +331,18 @@
 - `README.md` conținea referințe vechi la conturi demo inexistente în `seed.ts` și o linie duplicată în tabelul de mediu; `ADR-006` menționa încă LibreOffice în loc de PDFKit nativ. Corectate și marcate transparent câmpurile ce necesită completare manuală (`[DE COMPLETAT URL RAILWAY]`, notele din `INTERVIEW.md`).
 **Validare**: `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
 **Status final**: ✅ done
+
+---
+
+### S-019 | 2026-12-01 | Antigravity | Autor: Agent AI & David Vulcu
+**Scop sesiune**: Întărire generator PDF convenție de practică (diacritice românești, tabele Anexa 1 pct. 12, împachetare producție Docker/Next.js).
+**Problema identificată**:
+- Coruperea diacriticelor românești (`ă, ș, ț, Ă, Ș, Ț`) în cazul fallback-ului silențios către fonturile standard (`Helvetica` / WinAnsi) atunci când fonturile TrueType nu sunt încărcate, precum și lipsa normalizării caracterelor NFD sau cu sedilă (`Ş/Ţ` -> `Ș/Ț`).
+- Necesitatea includerii explicite a fonturilor `.ttf` și a asset-urilor grafice în imaginea Docker de producție (`Dockerfile` nu copia `src/lib/conventions/fonts` și `src/lib/conventions/assets` în stage-ul `runner`).
+**Soluția implementată**:
+- `src/lib/pdf/generate-convention-pdf.ts`: eliminat fallback-ul către `Helvetica` / `Helvetica-Bold` din `setupFonts` (acum aruncă eroare explicită dacă lipsesc `Roboto-Regular.ttf` / `Roboto-Bold.ttf`); adăugat `normalizeRomanianText` (NFC + conversie `Ş/ş/Ţ/ţ` -> `Ș/ș/Ț/ț`) aplicat înainte de măsurare (`heightOfString`, `widthOfString`) și randare (`text`); validat calculul dinamic al înălțimii rândurilor și paginarea automată în `drawTable` (Anexa 1, pct. 12).
+- `Dockerfile` & `next.config.ts`: adăugat copierea `src/lib/conventions/fonts` și `src/lib/conventions/assets` în stage-ul `runner`, respectiv `outputFileTracingIncludes` pentru `/api/conventions/**`.
+- `src/lib/conventions/convention.test.ts`: adăugate teste unitare fără dependență de DB pentru `normalizeRomanianText` și `buildConventionPdfBuffer`.
+- `README.md` & `SUBMISSION.md`: documentate modificările și cerința `npm run db:up` pentru suita completă de integrare (`npm test`).
+**Validare**: `npm run build` (`PASSED`), `npx vitest run src/lib/conventions/convention.test.ts` (3/3 teste unitare fără DB `PASSED`, 1 test DB `FAILED` fără PostgreSQL pornit).
+**Status final**: ✅ done

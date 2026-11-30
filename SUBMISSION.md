@@ -25,8 +25,11 @@ npm run db:seed
 
 ### Rulare suită de teste automate (Vitest)
 ```bash
+npm run db:up   # necesar pentru testele de integrare cu PostgreSQL
 npm test
 ```
+
+> Notă: Testele unitare fără dependență de bază de date (ex. normalizarea diacriticelor românești și generarea buffer-ului PDF din `src/lib/conventions/convention.test.ts`) rulează și fără PostgreSQL activ, însă suita completă de integrare (`npm test`) necesită pornirea instanței locale PostgreSQL (`npm run db:up`).
 
 ### Validare registru decizii arhitecturale
 ```bash
