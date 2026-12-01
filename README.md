@@ -35,7 +35,7 @@ flowchart LR
     NextApp --> Prisma["Prisma ORM 6"]
     Prisma --> PG["PostgreSQL 16\n(17 modele relaționale)"]
     PDFKit --> Storage["Volum Persistent /storage\n(CV-uri private & Convenții PDF)"]
-    NextApp --> Mailer["Nodemailer / SMTP\n(Fallback consolă local)"]
+    NextApp --> Mailer["Brevo HTTP API / SMTP\n(Fallback consolă local)"]
     Docker["Docker Compose / Railway\n(Dockerfile multi-stage)"] -. găzduiește .-> NextApp
     Docker -. găzduiește .-> PG
 ```
@@ -178,11 +178,14 @@ Aplicația va fi accesibilă la **[http://localhost:3000](http://localhost:3000)
 | `STORAGE_PATH` | `./storage` | Director stocare CV-uri și convenții PDF (`"/storage"` pe Railway Volume, `"/app/storage"` în Docker) |
 | `ADMIN_SEED_PASSWORD` | `AdminULBS2026!` | Parolă inițială pentru `admin@ulbsibiu.ro` la `npm run db:seed` |
 | `COORDINATOR_SEED_PASSWORD` | `CoordULBS2026!` | Parolă inițială pentru `coordonator.practica@ulbsibiu.ro` la `npm run db:seed` |
-| `SMTP_HOST` | `""` | Host SMTP pentru trimitere coduri OTP (dacă e gol, codul apare în consola serverului) |
-| `SMTP_PORT` | `587` | Port SMTP (`587` TLS sau `465` SSL) |
-| `SMTP_USER` | `""` | Utilizator autentificare SMTP |
-| `SMTP_PASS` | `""` | Parolă / API key SMTP |
-| `SMTP_FROM` | `"\"Portal Practică ULBS\" <no-reply@ulbsibiu.ro>"` | Adresa expeditorului pentru emailurile OTP |
+| `BREVO_API_KEY` | `""` | Cheie API Brevo pentru trimitere prioritară emailuri OTP prin HTTPS (port 443) |
+| `BREVO_SENDER_EMAIL` | `"no-reply@ulbsibiu.ro"` | Adresa expeditorului pentru Brevo API (fallback `SMTP_USER`) |
+| `BREVO_SENDER_NAME` | `"Portal Practică ULBS"` | Numele expeditorului afișat în emailurile Brevo / SMTP |
+| `SMTP_HOST` | `""` | Host SMTP fallback (dacă nici `BREVO_API_KEY`, nici `SMTP_HOST` nu sunt setate, codul apare în consolă) |
+| `SMTP_PORT` | `587` | Port SMTP fallback (`587` TLS sau `465` SSL) |
+| `SMTP_USER` | `""` | Utilizator autentificare SMTP fallback |
+| `SMTP_PASS` | `""` | Parolă / API key SMTP fallback |
+| `SMTP_FROM` | `"\"Portal Practică ULBS\" <no-reply@ulbsibiu.ro>"` | Adresa expeditorului pentru fallback-ul SMTP |
 | `AUTH_SECRET` | `cheie-secreta-locala-de-dezvoltare-ulbs-2026` | Cheie secretă pentru semnarea HMAC-SHA256 a cookie-urilor de sesiune |
 
 ---
@@ -221,11 +224,14 @@ Convențiile PDF generate și CV-urile încărcate necesită persistență într
 | `STORAGE_PATH` | `"/storage"` (directorul unde este montat volumul Railway) |
 | `ADMIN_SEED_PASSWORD` | O parolă complexă dedicată contului de administrator în producție |
 | `COORDINATOR_SEED_PASSWORD` | O parolă complexă dedicată contului de coordonator în producție |
-| `SMTP_HOST` | Host-ul serverului SMTP (ex: `smtp.sendgrid.net`, `smtp.mailgun.org` sau server universitar) |
-| `SMTP_PORT` | Portul SMTP (ex: `587` TLS sau `465` SSL) |
-| `SMTP_USER` | Utilizatorul de autentificare SMTP |
-| `SMTP_PASS` | Parola sau API Key-ul pentru SMTP |
-| `SMTP_FROM` | Adresa expeditorului (ex: `"Portal Practica ULBS" <no-reply@ulbsibiu.ro>`) |
+| `BREVO_API_KEY` | Cheia API Brevo (**recomandată pe Railway**, folosește portul HTTPS `443` neblocat) |
+| `BREVO_SENDER_EMAIL` | Adresa expeditorului validată în Brevo (ex: `no-reply@ulbsibiu.ro`) |
+| `BREVO_SENDER_NAME` | Numele expeditorului (implicit `"Portal Practică ULBS"`) |
+| `SMTP_HOST` | *(Opțional, fallback)* Host-ul serverului SMTP dacă nu se folosește Brevo API |
+| `SMTP_PORT` | *(Opțional, fallback)* Portul SMTP (ex: `587` TLS sau `465` SSL) |
+| `SMTP_USER` | *(Opțional, fallback)* Utilizatorul de autentificare SMTP |
+| `SMTP_PASS` | *(Opțional, fallback)* Parola sau API Key-ul pentru SMTP |
+| `SMTP_FROM` | *(Opțional, fallback)* Adresa expeditorului (ex: `"Portal Practica ULBS" <no-reply@ulbsibiu.ro>`) |
 | `AUTH_SECRET` | Cheie secretă complexă pentru semnarea cookie-urilor de sesiune |
 
 ### 5. Inițializarea Bazei de Date în Producție
@@ -330,6 +336,6 @@ InternshipPortal_WebApp/
 
 ### Limitări cunoscute
 - **Execuția testelor de integrare necesită PostgreSQL activ**: 11 din cele 13 fișiere de test Vitest accesează baza de date via Prisma (`DATABASE_URL`); fără o instanță PostgreSQL pornită pe `localhost:5432`, doar testele unitare pure (fără DB) trec.
-- **Email OTP în modul local**: dacă `SMTP_HOST` nu este configurat, codurile OTP sunt afișate ca fallback în consola serverului (`[MAILER FALLBACK]`), nefiind trimise prin email real.
+- **Email OTP în modul local**: dacă nici `BREVO_API_KEY`, nici `SMTP_HOST` nu sunt configurate, codurile OTP sunt afișate ca fallback în consola serverului (`[MAILER FALLBACK]`), nefiind trimise prin email real.
 - **Parteneri reali vs. seed local**: [`prisma/seed.ts`](prisma/seed.ts) populează date demo pentru dezvoltare locală, în timp ce datele și cerințele reale colectate de la cele 3 organizații partenere (**ifm**, **Graffino**, **HubCo**) și de la coordonatorul ULBS sunt documentate în [`INTERVIEW.md`](INTERVIEW.md) și [`docs/evidence/`](docs/evidence/).
 - **Mediu live Railway**: https://internshipportalwebapp-production.up.railway.app/ (detalii complete în [`SUBMISSION.md`](SUBMISSION.md)).
