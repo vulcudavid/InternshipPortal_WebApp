@@ -71,12 +71,12 @@ Definită în [prisma/schema.prisma](prisma/schema.prisma) și detaliată în [C
 9. **`WorkLog` (`work_logs`)**: Jurnal / pontaj săptămânal al orelor de practică, validat de tutorele din companie.
 10. **`InterviewSlot` (`interview_slots`)**: Sloturi orare propuse de firmă și rezervate de studenți pentru interviuri.
 11. **`FinalEvaluation` (`final_evaluations`)**: Fișă de evaluare finală completată de tutore la încheierea stagiului.
-12. **`Tag` (`tags`): Catalog de etichete/competențe utilizate pentru filtrare și potrivire.
-13. **`StudentTag` (`student_tags`): Tabel de legătură (M:N) între profilurile studenților și etichete.
-14. **`OfferTag` (`offer_tags`): Tabel de legătură (M:N) între ofertele de practică și etichetele cerute.
-15. **`Notification` (`notifications`): Notificări interne generate la actualizări de status (matching, convenții, pontaje).
-16. **`AuditLog` (`audit_logs`): Jurnal de audit pentru acțiunile critice din sistem (rulare matching, validări, modificări de rol).
-17. **`SystemSetting` (`system_settings`): Parametri și configurări globale ale platformei (ferestre de aplicare, termene limită).
+12. **`Tag` (`tags`)**: Catalog de etichete/competențe utilizate pentru filtrare și potrivire.
+13. **`StudentTag` (`student_tags`)**: Tabel de legătură (M:N) între profilurile studenților și etichete.
+14. **`OfferTag` (`offer_tags`)**: Tabel de legătură (M:N) între ofertele de practică și etichetele cerute.
+15. **`Notification` (`notifications`)**: Notificări interne generate la actualizări de status (matching, convenții, pontaje).
+16. **`AuditLog` (`audit_logs`)**: Jurnal de audit pentru acțiunile critice din sistem (rulare matching, validări, modificări de rol).
+17. **`SystemSetting` (`system_settings`)**: Parametri și configurări globale ale platformei (ferestre de aplicare, termene limită).
 
 ---
 
