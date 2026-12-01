@@ -282,8 +282,9 @@ Pentru a asigura autenticitatea identității studenților din cadrul Universit�
      - `verificationCodeExpiresAt DateTime? @map("verification_code_expires_at")`
    - Migrare dedicată: `20261125204019_add_email_verification`.
 2. **Serviciu de Trimitere Email (`src/lib/mailer.ts`)**:
-   - Integrare bibliotecă standard `nodemailer` cu suport pentru variabilele de mediu `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
-   - În medii locale sau de test unde `SMTP_HOST` nu este setat, se aplică automat mecanismul de fallback: logarea codului în consolă (`[MAILER FALLBACK] Code for <email>: <code>`) fără blocarea fluxului sau eroare fatală.
+   - **Brevo HTTP API (prioritar)**: dacă variabila de mediu `BREVO_API_KEY` este setată, emailurile OTP se trimit prin endpoint-ul `POST https://api.brevo.com/v3/smtp/email` (port `443` HTTPS, neblocat în medii cloud precum Railway), folosind `BREVO_SENDER_EMAIL` (fallback `SMTP_USER` sau `no-reply@ulbsibiu.ro`) și `BREVO_SENDER_NAME` (implicit `"Portal Practică ULBS"`).
+   - **SMTP via `nodemailer` (fallback)**: dacă `BREVO_API_KEY` nu este configurat, se utilizează `nodemailer` cu variabilele de mediu `SMTP_HOST`, `SMTP_PORT` (implicit `587`), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
+   - **Fallback în consolă**: în medii locale sau de test unde nici `BREVO_API_KEY`, nici `SMTP_HOST` nu sunt setate (sau la eroare de trimitere), se aplică automat mecanismul de fallback: logarea codului în consolă (`[MAILER FALLBACK] Code for <email>: <code>`) fără blocarea fluxului.
 3. **Fluxul Criptografic și de Expirare al Codului OTP**:
    - La `registerStudent`: generare cod aleatoriu numeric (`crypto.randomInt(100000, 1000000)`), hash-uire securizată cu `bcryptjs` (salt rounds 10), expirare la **15 minute**.
    - Nu se emite cookie de sesiune la înregistrare; clientul primește `{ requiresVerification: true, email }`.

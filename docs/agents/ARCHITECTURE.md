@@ -30,14 +30,14 @@ flowchart TB
     subgraph Infra["Persistență & Runtime"]
         PG[("PostgreSQL 16\n(17 modele Prisma)")]
         FS["Volum Persistent /storage\n(cvs/, conventions/, signed/)"]
-        SMTP["Nodemailer / SMTP\n(Fallback consolă)"]
+        MAIL["Brevo HTTP API / SMTP\n(Fallback consolă)"]
     end
 
     Client --> MW --> SA & API
     SA & API --> AUTH & PRIV & MATCH & SET & PDF & NOTIF & AUDIT
     AUTH & MATCH & SET & NOTIF & AUDIT --> PG
     PDF & STOR --> FS
-    AUTH --> SMTP
+    AUTH --> MAIL
 ```
 
 ---
@@ -49,6 +49,7 @@ flowchart TB
 | [`Dockerfile`](../../Dockerfile) | Build multi-stage (`deps` → `builder` → `runner` pe `node:20-bookworm-slim`); la pornire rulează `prisma migrate deploy && exec npx next start` |
 | [`docker-compose.yml`](../../docker-compose.yml) | Orchestrează serviciile `postgres` (PostgreSQL 16 Alpine cu healthcheck) și `app` (port `3000`, volum `app_storage` la `/app/storage`) |
 | [`src/lib/auth.ts`](../../src/lib/auth.ts) | Sesiune HTTP-only semnată HMAC-SHA256 (`AUTH_SECRET`), `isUlbsEmail` (exclusiv `@ulbsibiu.ro`), verificare OTP 6 cifre, control `isDemoLoginEnabled()` |
+| [`src/lib/mailer.ts`](../../src/lib/mailer.ts) | Trimitere coduri OTP prin **Brevo HTTP API** (prioritar, port 443), fallback **Nodemailer / SMTP** și fallback în consolă (`[MAILER FALLBACK]`) |
 | [`src/lib/matching.ts`](../../src/lib/matching.ts) | Algoritm pur `runGaleShapley` (Many-to-One) și `handleMinimalReallocation` (fără perturbarea studenților `CONFIRMED`) |
 | [`src/app/actions/coordinator.ts`](../../src/app/actions/coordinator.ts) | `runMatchingAction` (validare fereastră `matchingStartAt`–`matchingEndAt` + lock atomic `IDLE`→`RUNNING`→`COMPLETED`), `runMinimalReallocationAction`, `forceManualPlacement`, `exportPlacementsCsv` |
 | [`src/lib/settings.ts`](../../src/lib/settings.ts) | `getSystemSettings` și `updateSystemSettings` (`requiredHours`, `tieBreakerRule`, fereastră și reset lock matching) |
