@@ -100,6 +100,17 @@ Generatorul nativ Node.js bazat pe `pdfkit` produce documentul oficial al Conven
   <p><em>Figura 1: Previzualizarea Convenției Oficiale de Practică ULBS generată dinamic (100% conformă cu șablonul oficial Facultatea de Inginerie)</em></p>
 </div>
 
+### Câmpuri extra adăugate în schema DB pentru conformitate 1:1 cu formularul real ULBS
+
+Pentru ca PDF-ul generat (`src/lib/pdf/generate-convention-pdf.ts`) să reflecte exact câmpurile din formularul oficial al Facultății de Inginerie (`Template_Conventie-pentru-efectuarea-stagiului-de-practica-Licenta_2026-2027.docx`), au fost adăugate în [`prisma/schema.prisma`](prisma/schema.prisma) următoarele câmpuri dedicate:
+
+| Model Prisma | Câmpuri adăugate din formularul real | Rol în Convenția PDF ULBS |
+|---|---|---|
+| `CompanyProfile` | `regCom`, `bankAccount`, `bankName`, `legalRepresentative` | Preambul Partener de Practică (nr. Reg. Comerțului, cont IBAN, bancă, reprezentant legal) și blocul de semnături |
+| `StudentProfile` | `faculty`, `specialization`, `studyYear`, `group` | Identificarea academică a practicantului în Preambul, Art. 1 și tabelul nominal din **ANEXA 2** |
+| `InternshipOffer` | `startDate`, `endDate`, `tutorName`, `tutorEmail`, `tutorPhone` | Durata/calendarul stagiului (Art. 3) și coloana tutorelui desemnat de partener (Art. 7) |
+| `InternshipConvention` | `conventionNumber`, `prefilledData`, `generatedPdfUrl`, `signedPdfUrl` | Număr unic de înregistrare, snapshot JSON precompletat, stocare PDF generat și scan semnat |
+
 ---
 
 ## ⚡ Performanță, Accesibilitate & SEO (Audit Google Lighthouse — Cerința G-9)
@@ -247,7 +258,7 @@ După primul deployment reușit:
    railway run npx prisma db push
    railway run npm run db:seed
    ```
-2. Deoarece `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="false"`, comanda `db:seed` va genera exclusiv conturile administrative securizate (`admin@universitate.ro` și `coordonator@universitate.ro`), fără înregistrări fictive de test.
+2. Deoarece `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="false"`, comanda `db:seed` va genera exclusiv conturile administrative securizate (`admin@ulbsibiu.ro` și `coordonator.practica@ulbsibiu.ro`), fără înregistrări fictive de test.
 
 ---
 
