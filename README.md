@@ -297,7 +297,7 @@ InternshipPortal_WebApp/
 │       ├── OPEN-QUESTIONS.md  # Întrebări deschise și clarificări viitoare
 │       └── PATTERNS.md        # Șabloane de cod și bune practici
 ├── prisma/
-│   ├── schema.prisma          # Schema completă a bazei de date (11 tabele)
+│   ├── schema.prisma          # Schema completă a bazei de date 
 │   └── seed.ts                # Script de populare (conturi universitare + opțional demo)
 ├── src/
 │   ├── app/
