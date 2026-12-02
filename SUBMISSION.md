@@ -51,6 +51,7 @@ Scenariul de mai jos demonstrează **realocarea minimală** fără re-rularea co
 ## Referință Rapidă: Pornire Locală, Conturi & Variabile P14
 
 - **Validare registru decizii**: `python3 docs/agents/tools/ledger-lint.py`
+- **Dovezi stakeholderi ULBS & companii reale**: [`INTERVIEW.md`](INTERVIEW.md), [`docs/evidence/email-coordonator-ulbs.jpeg`](docs/evidence/email-coordonator-ulbs.jpeg), [`docs/evidence/email_coordonator.png`](docs/evidence/email_coordonator.png) (plus dovezile companiilor din [`docs/evidence/`](docs/evidence/))
 - **Conturi seed local (`prisma/seed.ts`)**:
   - `ADMIN`: `admin@ulbsibiu.ro` (`AdminULBS2026!`)
   - `COORDINATOR`: `coordonator.practica@ulbsibiu.ro` (`CoordULBS2026!`)

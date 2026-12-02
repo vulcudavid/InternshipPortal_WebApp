@@ -23,6 +23,18 @@ Acest document centralizează cerințele reale colectate de la stakeholderii pro
 4. **Controlul rundei de matching și excepțiile umane**:
    - Rularea globală Gale-Shapley este protejată prin fereastră de timp și blocare atomică (`IDLE` → `RUNNING` → `COMPLETED`) în [`src/app/actions/coordinator.ts`](src/app/actions/coordinator.ts#L31-L100), iar excepțiile se rezolvă prin `runMinimalReallocationAction` și `forceManualPlacement` fără perturbarea plasamentelor `CONFIRMED`.
 
+### 1.2. Ștefan (Responsabil practică — Facultatea de Inginerie, ULBS)
+- **Persoană de contact**: **Ștefan** (Responsabil practică — Facultatea de Inginerie, ULBS)
+- **Dată**: 2 decembrie 2026
+- **Canal & Dovadă vizuală**: Email — [`docs/evidence/email_coordonator.png`](docs/evidence/email_coordonator.png)
+
+#### Fluxul oficial de practică confirmat
+- **Sursa documentelor oficiale**: `https://inginerie.ulbsibiu.ro/practica/`
+1. **Pasul 1 — Convenția de practică**: Completarea convenției de practică de către student și semnarea ei de către responsabilul de practică și persoanele responsabile din facultate.
+2. **Pasul 2 — Efectuarea practicii**: Efectuarea practicii propriu-zise, modelată în aplicație prin jurnalul de ore `WorkLog` validat săptămânal de tutore ([`prisma/schema.prisma`](prisma/schema.prisma#L333-L347), [`src/app/actions/work-log.ts`](src/app/actions/work-log.ts#L12-L91)).
+3. **Pasul 3 — Colocviul de practică**: Prezentarea la colocviul de practică (anunțat pe Google Classroom dedicat, de obicei în ultima zi de practică) cu caietul de practică și fișa de evaluare semnată de tutorele din firmă (`FinalEvaluation` — [`prisma/schema.prisma`](prisma/schema.prisma#L366-L377), [`src/app/actions/evaluation.ts`](src/app/actions/evaluation.ts)).
+4. **Pasul 4 — Trecerea notei finale în UMS**: Trecerea notei finale în UMS, facilitată în aplicație de dashboard-ul coordonatorului și exportul CSV centralizat (`getCoordinatorDashboardData`, `exportPlacementsCsv` în [`src/app/actions/coordinator.ts`](src/app/actions/coordinator.ts#L615-L940)).
+
 ---
 
 ## 2. Stakeholder 2: Organizații și Companii Partenere Reale (`ifm`, `Graffino`, `HubCo`)
