@@ -1,7 +1,6 @@
 import React from "react";
 import Image from "next/image";
-import { logoutAction } from "@/app/actions/auth";
-import { ShieldCheck, LogOut, Terminal } from "lucide-react";
+import { ShieldCheck, Terminal } from "lucide-react";
 
 interface AdminHeaderProps {
   user: {
@@ -42,18 +41,6 @@ export function AdminHeader({ user }: AdminHeaderProps) {
             Sesiune securizată: <span className="text-sky-300 font-semibold">{user.firstName} {user.lastName}</span> ({user.email})
           </p>
         </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.15)] transition flex items-center gap-2 text-xs font-semibold cursor-pointer active:scale-95"
-          >
-            <LogOut className="w-4 h-4 text-rose-400" />
-            <span>Deconectare</span>
-          </button>
-        </form>
       </div>
     </div>
   );

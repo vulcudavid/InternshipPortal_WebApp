@@ -11,8 +11,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Sliders,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 
 interface AuditLogItem {
@@ -39,7 +37,6 @@ export function AuditLogTab({ onNotify }: Props) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionFilter, setActionFilter] = useState<string>("ALL");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -191,13 +188,10 @@ export function AuditLogTab({ onNotify }: Props) {
                   <th className="py-3 px-4">Data & Ora</th>
                   <th className="py-3 px-4">Actor</th>
                   <th className="py-3 px-4">Tip Acțiune</th>
-                  <th className="py-3 px-4">Entitate Afectată</th>
-                  <th className="py-3 px-4">Detalii Modificare</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-sky-500/10">
                 {logs.map((log) => {
-                  const isExpanded = expandedId === log.id;
                   const formattedDate = new Date(log.timestamp).toLocaleString("ro-RO", {
                     day: "2-digit",
                     month: "2-digit",
@@ -223,34 +217,6 @@ export function AuditLogTab({ onNotify }: Props) {
                         <div className="text-[11px] text-slate-400">{log.actor.email}</div>
                       </td>
                       <td className="py-3.5 px-4">{getActionBadge(log.actionType)}</td>
-                      <td className="py-3.5 px-4">
-                        <code className="text-[11px] px-2 py-0.5 rounded bg-[#040812] text-sky-300 border border-sky-500/30 font-mono">
-                          {log.targetEntity}
-                        </code>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {log.details && (
-                          <div>
-                            <button
-                              onClick={() => setExpandedId(isExpanded ? null : log.id)}
-                              className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300 font-semibold cursor-pointer"
-                            >
-                              <span>{isExpanded ? "Ascunde detalii" : "Vezi JSON detalii"}</span>
-                              {isExpanded ? (
-                                <ChevronUp className="w-3 h-3" />
-                              ) : (
-                                <ChevronDown className="w-3 h-3" />
-                              )}
-                            </button>
-
-                            {isExpanded && (
-                              <pre className="mt-2 p-2.5 bg-[#040812] text-sky-300 border border-sky-500/30 rounded-lg text-[10px] font-mono overflow-x-auto max-w-md shadow-xs">
-                                {JSON.stringify(log.details, null, 2)}
-                              </pre>
-                            )}
-                          </div>
-                        )}
-                      </td>
                     </tr>
                   );
                 })}

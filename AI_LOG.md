@@ -238,3 +238,15 @@
 - Fallback-ul anterior către `Helvetica` corupea diacriticele (`ă, ș, ț`) fără eroare, iar `Dockerfile` nu copia `src/lib/conventions/fonts` și `assets` în stage-ul `runner`; remediate și acoperite cu teste unitare fără DB.
 **Validare**: `npm run build` (`PASSED`), `npx vitest run src/lib/conventions/convention.test.ts` (3/3 teste unitare fără DB `PASSED`, 1 test DB `FAILED` fără PostgreSQL pornit).
 **Status final**: ✅ done
+
+---
+
+### S-019 | 2026-12-02 | Gemini 3.8 Flash | Autor: David Vulcu
+**Scop sesiune**: Simplificarea interfeței `/admin` prin eliminarea butonului duplicat de deconectare și curățarea tabelului din Jurnalul de Audit.
+**Unealtă / Prompt**: `Gemini 3.8 Flash` — simplificarea interfeței `/admin` prin eliminarea butonului duplicat de deconectare și curățarea tabelului din Jurnalul de Audit (păstrarea doar a coloanelor `DATA & ORA`, `ACTOR` și `TIP ACȚIUNE`).
+**Ce a generat AI-ul**:
+- Eliminarea butonului `Deconectare` din header-ul paginii `/admin` (`src/components/admin/admin-header.tsx`) și restructurarea tabelului `AuditLog` din UI (`src/components/admin/audit-log-tab.tsx`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Prima propunere eliminase doar blocul JSON expandabil (`Vezi detalii JSON`), păstrând coloana `ENTITATE AFECTATĂ`; am rafinat modificarea astfel încât tabelul să afișeze strict cele 3 coloane esențiale (`DATA & ORA`, `ACTOR`, `TIP ACȚIUNE`), menținând neschimbată persistarea completă a datelor de audit în backend/DB.
+**Validare**: Verificare vizuală în interfață, rularea suitei de teste și a verificării TypeScript/build.
+**Status final**: ✅ done
