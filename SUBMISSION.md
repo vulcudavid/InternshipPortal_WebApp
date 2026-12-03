@@ -24,7 +24,12 @@
 
 ## Ce nu am terminat și de ce
 
-- Toate cele 5 criterii Definition of Done din fișa **P14**, cerințele funcționale „must”, twist-ul de realocare minimală și cerințele de securitate/GDPR sunt implementate, testate și active pe mediul live Railway.
+- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat pe branch `fix/40-auth-role-whitelist`):
+  - **Securitate hardening ([#41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41))**: headere HTTP de securitate în `next.config.ts`, rate limiting OTP/login, `crypto.randomInt` pentru OTP și validare `https://` pe link extern CV.
+  - **Capacitate realocare minimală ([#42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42))**: `runMinimalReallocationAction` trebuie să includă și plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, iar `STUDENT_REFUSED` să verifice explicit capacitatea.
+  - **Mediu live Railway & seed ([#43](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/43))**: sincronizarea conturilor de test funcționale pe live cu `SUBMISSION.md`, datele celor 3 firme reale (**ifm**, **Graffino**, **HubCo**) și ≥ 10 studenți pe live, plus alinierea `prisma/seed.ts`.
+  - **Teste matching & preview PDF ([#44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44))**: adăugare teste pentru `preferences: []` și ofertă fără aplicanți, test real pentru confirmarea în masă, regenerare `conventie-pdf-preview.png` (diacritice) și comparație alăturată cu originalul în `README.md`.
+  - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).
 - **Email OTP în medii fără cheie API**: pe mediile locale unde `BREVO_API_KEY` și `SMTP_HOST` nu sunt configurate, codurile OTP de verificare `@ulbsibiu.ro` sunt logate în consola serverului (`[MAILER FALLBACK]`) conform [`src/lib/mailer.ts`](src/lib/mailer.ts#L81-L84).
 

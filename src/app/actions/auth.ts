@@ -9,6 +9,7 @@ import {
   verifyEmailCode,
   resendVerificationCode,
   isUlbsEmail,
+  isAllowedPublicRegistrationRole,
 } from "@/lib/auth";
 import { UserRole, EngineeringDomain } from "@prisma/client";
 
@@ -62,28 +63,30 @@ export async function registerAction(
   const password = formData.get("password") as string;
   const firstName = formData.get("firstName") as string;
   const lastName = formData.get("lastName") as string;
-  const role = formData.get("role") as UserRole;
+  const rawRole = formData.get("role");
 
-  if (!email || !password || !firstName || !lastName || !role) {
+  if (!email || !password || !firstName || !lastName || !rawRole) {
     return { success: false, error: "Toate câmpurile de bază sunt obligatorii." };
   }
+
+  // Whitelist strict pe server: blocăm escaladarea de privilegii (ADMIN / COORDINATOR)
+  if (!isAllowedPublicRegistrationRole(rawRole)) {
+    return {
+      success: false,
+      error: "403 Forbidden: Auto-înregistrarea este permisă exclusiv pentru rolurile STUDENT și COMPANY_TUTOR.",
+    };
+  }
+  const role = rawRole;
 
   if (password.length < 6) {
     return { success: false, error: "Parola trebuie să aibă cel puțin 6 caractere." };
   }
 
-  // Verificare domeniu instituțional pentru rolurile academice ULBS
+  // Verificare domeniu instituțional pentru rolul STUDENT (@ulbsibiu.ro)
   if (role === UserRole.STUDENT && !isUlbsEmail(email)) {
     return {
       success: false,
       error: "Înregistrarea studenților este permisă exclusiv cu adresa de email instituțională (@ulbsibiu.ro).",
-    };
-  }
-
-  if (role === UserRole.COORDINATOR && !isUlbsEmail(email)) {
-    return {
-      success: false,
-      error: "Înregistrarea coordonatorilor este permisă exclusiv cu adresa de email instituțională (@ulbsibiu.ro).",
     };
   }
 

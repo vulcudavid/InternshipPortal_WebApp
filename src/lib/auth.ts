@@ -152,6 +152,19 @@ export async function registerStudent(params: {
 }
 
 /**
+ * Whitelist strict de roluri permise la auto-înregistrarea publică.
+ * Conturile ADMIN și COORDINATOR pot fi create exclusiv prin seed sau de către un ADMIN autentificat.
+ */
+export const ALLOWED_PUBLIC_REGISTRATION_ROLES: ReadonlySet<UserRole> = new Set([
+  UserRole.STUDENT,
+  UserRole.COMPANY_TUTOR,
+]);
+
+export function isAllowedPublicRegistrationRole(role: unknown): role is UserRole {
+  return typeof role === "string" && ALLOWED_PUBLIC_REGISTRATION_ROLES.has(role as UserRole);
+}
+
+/**
  * Înregistrare utilizator nou cu crearea profilului asociat rolului
  */
 export async function registerUser(params: {
@@ -171,6 +184,13 @@ export async function registerUser(params: {
   city?: string;
   address?: string;
 }) {
+  // Whitelist strict pe server: blocăm escaladarea de privilegii (ADMIN / COORDINATOR)
+  if (!isAllowedPublicRegistrationRole(params.role)) {
+    throw new Error(
+      "403 Forbidden: Auto-înregistrarea este permisă exclusiv pentru rolurile STUDENT și COMPANY_TUTOR."
+    );
+  }
+
   // Dacă rolul este STUDENT, aplicăm fluxul obligatoriu cu verificare email prin OTP (@ulbsibiu.ro)
   if (params.role === UserRole.STUDENT) {
     return registerStudent({
@@ -183,13 +203,6 @@ export async function registerUser(params: {
       group: params.group,
       domain: params.domain,
     });
-  }
-
-  // Pentru cadre didactice / coordonatori, verificăm apartenența la domeniul instituțional @ulbsibiu.ro
-  if (params.role === UserRole.COORDINATOR && !isUlbsEmail(params.email)) {
-    throw new Error(
-      "Înregistrarea coordonatorilor este permisă exclusiv cu adresa de email instituțională (@ulbsibiu.ro)."
-    );
   }
 
   const existingUser = await prisma.user.findUnique({

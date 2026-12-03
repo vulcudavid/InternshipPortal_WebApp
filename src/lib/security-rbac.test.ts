@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import prisma from "@/lib/prisma";
 import { UserRole, PlacementStatus, ConventionStatus } from "@prisma/client";
-import { isDemoLoginEnabled, loginUser } from "@/lib/auth";
+import { isDemoLoginEnabled, loginUser, registerUser } from "@/lib/auth";
 import { demoLoginAction } from "@/app/actions/auth";
 import {
   getConventionDetails,
@@ -330,6 +330,40 @@ describe("Security, RBAC & IDOR Audit Suite", () => {
       expect(canEvaluate({ role: UserRole.COMPANY_TUTOR, companyProfileId: company2.companyProfile.id }, offer1.companyId)).toBe(false);
       expect(canEvaluate({ role: UserRole.ADMIN }, offer1.companyId)).toBe(true);
       expect(canEvaluate({ role: UserRole.STUDENT }, offer1.companyId)).toBe(false);
+    });
+  });
+
+  describe("4. Whitelist Roluri la Auto-Înregistrare (Issue #40)", () => {
+    it("respinge crearea de cont ADMIN prin registerUser și nu creează utilizator în DB", async () => {
+      const attackerEmail = `attacker-admin-${timestamp}@ulbsibiu.ro`;
+      await expect(
+        registerUser({
+          email: attackerEmail,
+          password: "Password123!",
+          firstName: "Attacker",
+          lastName: "Admin",
+          role: UserRole.ADMIN,
+        })
+      ).rejects.toThrow("403 Forbidden");
+
+      const created = await prisma.user.findUnique({ where: { email: attackerEmail } });
+      expect(created).toBeNull();
+    });
+
+    it("respinge crearea de cont COORDINATOR prin registerUser și nu creează utilizator în DB", async () => {
+      const attackerEmail = `attacker-coord-${timestamp}@ulbsibiu.ro`;
+      await expect(
+        registerUser({
+          email: attackerEmail,
+          password: "Password123!",
+          firstName: "Attacker",
+          lastName: "Coord",
+          role: UserRole.COORDINATOR,
+        })
+      ).rejects.toThrow("403 Forbidden");
+
+      const created = await prisma.user.findUnique({ where: { email: attackerEmail } });
+      expect(created).toBeNull();
     });
   });
 });

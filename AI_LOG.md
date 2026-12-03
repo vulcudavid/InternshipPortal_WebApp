@@ -250,3 +250,17 @@
 - Prima propunere eliminase doar blocul JSON expandabil (`Vezi detalii JSON`), păstrând coloana `ENTITATE AFECTATĂ`; am rafinat modificarea astfel încât tabelul să afișeze strict cele 3 coloane esențiale (`DATA & ORA`, `ACTOR`, `TIP ACȚIUNE`), menținând neschimbată persistarea completă a datelor de audit în backend/DB.
 **Validare**: Verificare vizuală în interfață, rularea suitei de teste și a verificării TypeScript/build.
 **Status final**: ✅ done
+
+---
+
+### S-020 | 2026-12-03 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Remediere escaladare de privilegii la auto-înregistrarea publică (GitHub Issue #40).
+**Unealtă / Prompt**: Implementare whitelist strict de roluri pe server (`registerAction`, `registerUser`), eliminare opțiune `COORDINATOR` și `<input type="hidden">` din `AuthCard`, plus teste automate și actualizare registru (`ADR-012`, `Q-007`).
+**Ce a generat AI-ul**:
+- Whitelist `ALLOWED_PUBLIC_REGISTRATION_ROLES` (`STUDENT`, `COMPANY_TUTOR`) și `isAllowedPublicRegistrationRole` în `src/lib/auth.ts`, validare server-side în `src/app/actions/auth.ts` (`registerAction`) și `src/lib/auth.ts` (`registerUser`).
+- Restructurare selecție rol în `src/components/auth-card.tsx` (radio inputs doar pentru `STUDENT` și `COMPANY_TUTOR`).
+- Teste automate pentru respingerea `ADMIN` și `COORDINATOR` în `src/lib/auth-domain.test.ts` și `src/lib/security-rbac.test.ts`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Anterior, `registerAction` și `registerUser` acceptau orice `UserRole` trimis din formular (permițând `role=ADMIN` sau auto-înregistrare `COORDINATOR` fără OTP); blocat pe ambele straturi înainte de accesul la DB și acoperit prin teste unitare și de integrare.
+**Validare**: `npm test`, `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
+**Status final**: ✅ done
