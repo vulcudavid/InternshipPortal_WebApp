@@ -1,6 +1,11 @@
 import assert from "assert";
 import { describe, it } from "vitest";
-import { runGaleShapley, handleMinimalReallocation, buildOfferStudentRanking } from "./matching";
+import {
+  runGaleShapley,
+  handleMinimalReallocation,
+  buildOfferStudentRanking,
+  applyBulkPlacementConfirmation,
+} from "./matching";
 
 describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
   // Scenariul 1: Gale-Shapley Standard Many-to-One
@@ -101,8 +106,8 @@ describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
     assert.strictEqual(placedMap.get("stud-3"), "off-A");
   });
 
-  // Scenariul 5: Confirmare în bloc a plasamentelor
-  it("5. verifică logica confirmării în masă a plasamentelor", () => {
+  // Scenariul 5: Confirmare în bloc a plasamentelor (apelează helper-ul real din src/lib/matching.ts)
+  it("5. verifică logica confirmării în masă a plasamentelor (applyBulkPlacementConfirmation)", () => {
     const mockPlacements = [
       { id: "p1", status: "PENDING_CONFIRMATION" },
       { id: "p2", status: "PENDING_CONFIRMATION" },
@@ -110,15 +115,18 @@ describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
       { id: "p4", status: "CANCELLED_BY_COORDINATOR" },
     ];
 
-    const updated = mockPlacements.map((p) =>
-      p.status === "PENDING_CONFIRMATION" ? { ...p, status: "CONFIRMED" } : p
+    const result = applyBulkPlacementConfirmation(mockPlacements);
+
+    assert.strictEqual(result.confirmedCount, 2);
+    assert.deepStrictEqual(result.confirmedIds, ["p1", "p2"]);
+    assert.strictEqual(
+      result.updatedPlacements.filter((p) => p.status === "CONFIRMED").length,
+      3
     );
-
-    const confirmedCount = updated.filter((p) => p.status === "CONFIRMED").length;
-    const cancelledCount = updated.filter((p) => p.status === "CANCELLED_BY_COORDINATOR").length;
-
-    assert.strictEqual(confirmedCount, 3);
-    assert.strictEqual(cancelledCount, 1);
+    assert.strictEqual(
+      result.updatedPlacements.filter((p) => p.status === "CANCELLED_BY_COORDINATOR").length,
+      1
+    );
   });
 
   // Scenariul 6: Test explicit DoD: Retragerea/refuzul studentului după matching (REFUSED_BY_STUDENT)
@@ -340,5 +348,39 @@ describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
     const assigned = result.allocations.map((a) => a.studentId).sort();
     assert.deepStrictEqual(assigned, ["stud-1", "stud-3"]);
     assert.deepStrictEqual(result.unassignedStudents, ["stud-2"]);
+  });
+
+  // Scenariul 13: Student fără preferințe (preferences: []) (Issue #44)
+  it("13. student fără preferințe (preferences: []) rămâne neplasat fără erori și nu blochează ceilalți studenți", () => {
+    const students = [
+      { studentId: "stud-fara-pref", preferences: [] },
+      { studentId: "stud-activ", preferences: ["off-A"] },
+    ];
+
+    const offers = [
+      { offerId: "off-A", capacity: 1, studentRanking: ["stud-fara-pref", "stud-activ"] },
+    ];
+
+    const result = runGaleShapley(students, offers);
+    assert.deepStrictEqual(result.allocations, [{ studentId: "stud-activ", offerId: "off-A" }]);
+    assert.deepStrictEqual(result.unassignedStudents, ["stud-fara-pref"]);
+    assert.strictEqual(result.unfilledOffers[0].remainingSlots, 0);
+  });
+
+  // Scenariul 14: Ofertă fără aplicanți (studentRanking: [] și niciun student care o preferă) (Issue #44)
+  it("14. ofertă fără aplicanți (studentRanking: []) rămâne cu 0 plasamente și capacitate intactă", () => {
+    const students = [
+      { studentId: "stud-1", preferences: ["off-A"] },
+    ];
+
+    const offers = [
+      { offerId: "off-A", capacity: 1, studentRanking: ["stud-1"] },
+      { offerId: "off-goala", capacity: 3, studentRanking: [] },
+    ];
+
+    const result = runGaleShapley(students, offers);
+    assert.deepStrictEqual(result.allocations, [{ studentId: "stud-1", offerId: "off-A" }]);
+    const emptyOffer = result.unfilledOffers.find((o) => o.offerId === "off-goala");
+    assert.strictEqual(emptyOffer?.remainingSlots, 3);
   });
 });

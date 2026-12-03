@@ -31,9 +31,8 @@
 
 ## Ce nu am terminat și de ce
 
-- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` și `#43` rezolvate în `main`, `#42` rezolvat pe branch `fix/42-matching-reallocation-capacity`):
+- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40`, `#43` și `#42` rezolvate în `main`, `#44` rezolvat pe branch `test/44-matching-cases-and-pdf-preview`):
   - **Securitate hardening ([#41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41))**: headere HTTP de securitate în `next.config.ts`, rate limiting OTP/login, `crypto.randomInt` pentru OTP și validare `https://` pe link extern CV.
-  - **Teste matching & preview PDF ([#44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44))**: adăugare teste pentru `preferences: []` și ofertă fără aplicanți, test real pentru confirmarea în masă, regenerare `conventie-pdf-preview.png` (diacritice) și comparație alăturată cu originalul în `README.md`.
   - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).
 - **Email OTP în medii fără cheie API**: pe mediile locale unde `BREVO_API_KEY` și `SMTP_HOST` nu sunt configurate, codurile OTP de verificare `@ulbsibiu.ro` sunt logate în consola serverului (`[MAILER FALLBACK]`) conform [`src/lib/mailer.ts`](src/lib/mailer.ts#L81-L84).

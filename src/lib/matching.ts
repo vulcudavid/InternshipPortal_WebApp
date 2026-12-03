@@ -56,6 +56,39 @@ export function buildOfferStudentRanking(
   return combined;
 }
 
+export interface BulkConfirmPlacementItem {
+  id: string;
+  status: string;
+}
+
+/**
+ * Logică pură pentru confirmarea în masă (Bulk Confirm):
+ * trece exclusiv plasamentele PENDING_CONFIRMATION în CONFIRMED,
+ * lăsând neschimbate plasamentele deja CONFIRMED, anulate sau NEPLASAT.
+ */
+export function applyBulkPlacementConfirmation<T extends BulkConfirmPlacementItem>(
+  placements: T[]
+): {
+  updatedPlacements: T[];
+  confirmedIds: string[];
+  confirmedCount: number;
+} {
+  const confirmedIds: string[] = [];
+  const updatedPlacements = placements.map((p) => {
+    if (p.status === "PENDING_CONFIRMATION") {
+      confirmedIds.push(p.id);
+      return { ...p, status: "CONFIRMED" };
+    }
+    return p;
+  });
+
+  return {
+    updatedPlacements,
+    confirmedIds,
+    confirmedCount: confirmedIds.length,
+  };
+}
+
 /**
  * Algoritmul Gale-Shapley cu capacități (Student-Proposing Deferred Acceptance).
  * Garantează stabilitatea alocării (nu există nicio pereche student-firmă care s-ar prefera reciproc

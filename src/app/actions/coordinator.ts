@@ -3,7 +3,14 @@
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole, PlacementStatus, OfferStatus, ConventionStatus, WorkLogStatus, NotificationType, AuditActionType, MatchingStatus } from "@prisma/client";
-import { runGaleShapley, handleMinimalReallocation, buildOfferStudentRanking, OfferPreferences, StudentPreferences } from "@/lib/matching";
+import {
+  runGaleShapley,
+  handleMinimalReallocation,
+  buildOfferStudentRanking,
+  applyBulkPlacementConfirmation,
+  OfferPreferences,
+  StudentPreferences,
+} from "@/lib/matching";
 import { createNotification } from "@/lib/notifications";
 import { logAuditEvent } from "@/lib/audit";
 import { getSystemSettings } from "@/lib/settings";
@@ -300,18 +307,26 @@ export async function confirmPlacement(placementId: string): Promise<{ success: 
 export async function confirmAllPlacements(): Promise<{ confirmed: number }> {
   await requireCoordinatorProfile();
 
-  const updateResult = await prisma.placement.updateMany({
-    where: {
-      status: PlacementStatus.PENDING_CONFIRMATION,
-    },
-    data: {
-      status: PlacementStatus.CONFIRMED,
-      confirmedAt: new Date(),
-    },
+  const placements = await prisma.placement.findMany({
+    select: { id: true, status: true },
   });
+  const { confirmedIds, confirmedCount } = applyBulkPlacementConfirmation(placements);
+
+  if (confirmedIds.length > 0) {
+    await prisma.placement.updateMany({
+      where: {
+        id: { in: confirmedIds },
+        status: PlacementStatus.PENDING_CONFIRMATION,
+      },
+      data: {
+        status: PlacementStatus.CONFIRMED,
+        confirmedAt: new Date(),
+      },
+    });
+  }
 
   revalidatePath("/");
-  return { confirmed: updateResult.count };
+  return { confirmed: confirmedCount };
 }
 
 /**
