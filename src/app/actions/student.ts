@@ -9,6 +9,7 @@ import { getDomainForSpecialization } from "@/lib/specializations";
 import { ProficiencyLevel, UserRole, EngineeringDomain, PlacementStatus, NotificationType, AuditActionType } from "@prisma/client";
 import { logAuditEvent } from "@/lib/audit";
 import { ensureStorageDirs, getPrivateCvPath } from "@/lib/storage";
+import { validateExternalCvUrl } from "@/lib/cv-url";
 import { createNotification, notifyCoordinators } from "@/lib/notifications";
 
 /**
@@ -145,19 +146,15 @@ export async function updateStudentSkills(skills: SkillPayload[]) {
  */
 export async function saveCvLink(url: string) {
   const { profile } = await requireStudentProfile();
-  const trimmed = url.trim();
-
-  if (!trimmed) {
-    throw new Error("Adresa URL a CV-ului este obligatorie.");
-  }
+  const validatedUrl = validateExternalCvUrl(url);
 
   await prisma.studentProfile.update({
     where: { id: profile.id },
-    data: { cvUrl: trimmed },
+    data: { cvUrl: validatedUrl },
   });
 
   revalidatePath("/");
-  return { success: true, cvUrl: trimmed };
+  return { success: true, cvUrl: validatedUrl };
 }
 
 /**

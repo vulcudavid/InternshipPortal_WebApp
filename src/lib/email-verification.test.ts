@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
@@ -9,6 +9,7 @@ import {
   resendVerificationCode,
   loginUser,
 } from "@/lib/auth";
+import { resetRateLimit } from "@/lib/rate-limit";
 import { adminCreateUser } from "@/app/actions/admin";
 
 describe("Email Verification (OTP) & Student Auth Suite", () => {
@@ -17,6 +18,10 @@ describe("Email Verification (OTP) & Student Auth Suite", () => {
   const testStudentPassword = "PasswordULBS123!";
 
   let createdStudentUser: any;
+
+  beforeEach(() => {
+    resetRateLimit();
+  });
 
   afterAll(async () => {
     try {

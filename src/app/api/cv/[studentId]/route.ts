@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canCompanyAccessStudentCv } from "@/lib/privacy";
 import { getPrivateCvPath } from "@/lib/storage";
+import { validateExternalCvUrl } from "@/lib/cv-url";
 import { UserRole } from "@prisma/client";
 
 export async function GET(
@@ -60,9 +61,17 @@ export async function GET(
 
   const cvUrl = studentProfile.cvUrl;
 
-  // Dacă este un link extern (ex. Google Drive, LinkedIn, cloud etc.)
-  if (cvUrl.startsWith("http://") || cvUrl.startsWith("https://")) {
-    return NextResponse.redirect(cvUrl);
+  // Dacă este un link extern (ex. Google Drive, LinkedIn, cloud etc.) — validare strictă https:// (anti-open-redirect)
+  if (cvUrl.startsWith("http://") || cvUrl.startsWith("https://") || cvUrl.startsWith("//")) {
+    try {
+      const safeExternalUrl = validateExternalCvUrl(cvUrl);
+      return NextResponse.redirect(safeExternalUrl);
+    } catch {
+      return NextResponse.json(
+        { error: "Link-ul extern al CV-ului este invalid sau nesecurizat." },
+        { status: 400 }
+      );
+    }
   }
 
   const filename = path.basename(cvUrl);

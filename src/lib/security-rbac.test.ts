@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import prisma from "@/lib/prisma";
 import { UserRole, PlacementStatus, ConventionStatus } from "@prisma/client";
 import { isDemoLoginEnabled, loginUser, registerUser } from "@/lib/auth";
+import { resetRateLimit } from "@/lib/rate-limit";
 import { demoLoginAction } from "@/app/actions/auth";
 import {
   getConventionDetails,
@@ -25,6 +26,10 @@ describe("Security, RBAC & IDOR Audit Suite", () => {
   let placement1: any;
   let convention1: any;
   let workLog1: any;
+
+  beforeEach(() => {
+    resetRateLimit();
+  });
 
   beforeAll(async () => {
     // 1. Student A
