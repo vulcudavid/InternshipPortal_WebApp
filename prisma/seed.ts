@@ -517,6 +517,8 @@ async function main() {
         cvUrl: s.cvUrl,
         availableFrom: new Date("2026-07-01"),
         availableTo: new Date("2026-09-30"),
+        gdprConsent: true,
+        gdprConsentAt: new Date(),
       },
       create: {
         userId: user.id,
@@ -530,6 +532,8 @@ async function main() {
         cvUrl: s.cvUrl,
         availableFrom: new Date("2026-07-01"),
         availableTo: new Date("2026-09-30"),
+        gdprConsent: true,
+        gdprConsentAt: new Date(),
       },
     });
 

@@ -10,6 +10,7 @@ import { ProficiencyLevel, UserRole, EngineeringDomain, PlacementStatus, Notific
 import { logAuditEvent } from "@/lib/audit";
 import { ensureStorageDirs, getPrivateCvPath } from "@/lib/storage";
 import { validateExternalCvUrl } from "@/lib/cv-url";
+import { assertStudentGdprConsent } from "@/lib/gdpr";
 import { createNotification, notifyCoordinators } from "@/lib/notifications";
 
 /**
@@ -41,6 +42,7 @@ export async function updateStudentProfile(params: {
   gdprConsent?: boolean;
 }) {
   const { profile } = await requireStudentProfile();
+  assertStudentGdprConsent(params.gdprConsent);
 
   const domain = getDomainForSpecialization(params.specialization);
 
@@ -57,12 +59,9 @@ export async function updateStudentProfile(params: {
     portfolioUrl: params.portfolioUrl?.trim() || null,
     availableFrom: params.availableFrom ? new Date(params.availableFrom) : null,
     availableTo: params.availableTo ? new Date(params.availableTo) : null,
+    gdprConsent: true,
+    gdprConsentAt: profile.gdprConsentAt ?? new Date(),
   };
-
-  if (params.gdprConsent !== undefined) {
-    updateData.gdprConsent = params.gdprConsent;
-    updateData.gdprConsentAt = params.gdprConsent ? new Date() : null;
-  }
 
   await prisma.studentProfile.update({
     where: { id: profile.id },
@@ -202,6 +201,7 @@ export async function uploadCvFile(formData: FormData) {
  */
 export async function addStudentPreference(offerId: string) {
   const { profile } = await requireStudentProfile();
+  assertStudentGdprConsent(profile.gdprConsent);
 
   const offer = await prisma.internshipOffer.findUnique({
     where: { id: offerId },

@@ -88,7 +88,7 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 
 ---
 
-### Q-012 | 2026-12-03 | open
-**Modul**: GDPR, Pontaj Săptămânal & Tie-Breaker (`student.ts`, `work-log.ts`, `coordinator.ts`) — [GitHub Issue #45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45)
-**Problemă**: `gdprConsent` este opțional în UI/backend, `WorkLog` nu are grupare/validare săptămânală, iar `ACADEMIC_SCORE` din `TieBreakerRule` face fallback la `APPLICATION_ORDER`.
-**Acțiune planificată**: Impunere `gdprConsent` obligatoriu, grupare săptămânală `WorkLog` și implementare/clarificare `ACADEMIC_SCORE`.
+### Q-012 | 2026-12-03 | answered
+**Modul**: GDPR, Pontaj Săptămânal & Tie-Breaker (`student.ts`, `work-log.ts`, `settings.ts`, `work-log-validator.tsx`, `settings-tab.tsx`) — [GitHub Issue #45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45)
+**Problemă**: `gdprConsent` era opțional în UI/backend, `WorkLog` nu avea grupare/validare săptămânală, iar `ACADEMIC_SCORE` din `TieBreakerRule` făcea fallback silențios la `APPLICATION_ORDER`.
+**Rezolvare**: Impunere `gdprConsent === true` (`assertStudentGdprConsent`) în `updateStudentProfile`, `addStudentPreference` și `ProfileEditor`; adăugare `groupWorkLogsByWeek` (`src/lib/work-log.ts`), `validateWeeklyWorkLogsAction` (`src/app/actions/work-log.ts`) și grupare + buton „Validează săptămâna” în `WorkLogValidator`; dezactivare `ACADEMIC_SCORE` în `SettingsTab` și respingere explicită prin `assertSupportedTieBreakerRule` în `src/lib/settings.ts` (fără migrare riscantă pe DB live, `StudentProfile` neavând coloană de medie), cu teste dedicate în `src/lib/compliance-weekly.test.ts`.

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { parseWeekKeyRange } from "@/lib/work-log";
 import { UserRole, WorkLogStatus, NotificationType, PlacementStatus } from "@prisma/client";
 
 /**
@@ -212,4 +213,82 @@ export async function rejectWorkLog(workLogId: string, feedback: string) {
 
   revalidatePath("/");
   return { success: true, workLog: updatedLog };
+}
+
+/**
+ * 4. Validare săptămânală (atomică) a tuturor pontajelor PENDING dintr-o săptămână calendaristică
+ */
+export async function validateWeeklyWorkLogsAction(
+  placementId: string,
+  weekKey: string,
+  feedback?: string
+) {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Neautentificat.");
+
+  if (user.role !== UserRole.COMPANY_TUTOR || !user.companyProfile) {
+    throw new Error(
+      "Acces neautorizat. Doar tutorele companiei asignate poate valida săptămânal pontajele."
+    );
+  }
+
+  const placement = await prisma.placement.findUnique({
+    where: { id: placementId },
+    include: {
+      offer: true,
+      student: { include: { user: true } },
+    },
+  });
+
+  if (!placement || placement.offer.companyId !== user.companyProfile.id) {
+    throw new Error("Nu aveți permisiunea de a valida pontaje pentru acest plasament.");
+  }
+
+  const { start, end } = parseWeekKeyRange(weekKey);
+  const pendingLogs = await prisma.workLog.findMany({
+    where: {
+      placementId,
+      status: WorkLogStatus.PENDING,
+      date: {
+        gte: start,
+        lte: end,
+      },
+    },
+    select: { id: true, hoursWorked: true },
+  });
+
+  if (pendingLogs.length === 0) {
+    throw new Error("Nu există pontaje în așteptare în săptămâna selectată.");
+  }
+
+  const pendingIds = pendingLogs.map((l) => l.id);
+  const totalHoursValidated = pendingLogs.reduce((sum, l) => sum + l.hoursWorked, 0);
+
+  await prisma.workLog.updateMany({
+    where: {
+      id: { in: pendingIds },
+      status: WorkLogStatus.PENDING,
+    },
+    data: {
+      status: WorkLogStatus.VALIDATED_TUTOR,
+      validatedAt: new Date(),
+      tutorFeedback: feedback?.trim() || "Validat săptămânal",
+    },
+  });
+
+  const startStr = start.toLocaleDateString("ro-RO");
+  const endStr = end.toLocaleDateString("ro-RO");
+  await createNotification({
+    userId: placement.student.userId,
+    title: "Pontaj săptămânal validat",
+    message: `Tutorele a validat săptămâna ${startStr} – ${endStr} (${pendingIds.length} intrări, ${totalHoursValidated} ore).`,
+    type: NotificationType.SYSTEM_ALERT,
+  });
+
+  revalidatePath("/");
+  return {
+    success: true,
+    validatedCount: pendingIds.length,
+    totalHoursValidated,
+  };
 }

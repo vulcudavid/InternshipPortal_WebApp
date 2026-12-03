@@ -220,33 +220,29 @@ export function SettingsTab({ onNotify }: Props) {
                   </div>
                 </label>
 
-                {/* Opțiunea B */}
+                {/* Opțiunea B (Indisponibilă fără câmp de medie în DB) */}
                 <label
-                  className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
-                    tieBreakerRule === "ACADEMIC_SCORE"
-                      ? "bg-indigo-500/10 border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.15)] ring-1 ring-indigo-400/40"
-                      : "bg-[#040812]/50 border-sky-500/20 hover:border-sky-500/40"
-                  }`}
+                  className="p-4 rounded-xl border border-slate-700/40 bg-[#040812]/30 opacity-60 cursor-not-allowed flex flex-col justify-between"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-white">
+                      <span className="font-bold text-xs text-slate-400">
                         ACADEMIC_SCORE
                       </span>
                       <input
                         type="radio"
                         name="tieBreakerRule"
                         value="ACADEMIC_SCORE"
-                        checked={tieBreakerRule === "ACADEMIC_SCORE"}
-                        onChange={() => setTieBreakerRule("ACADEMIC_SCORE")}
-                        className="text-indigo-500 focus:ring-indigo-400"
+                        disabled
+                        checked={false}
+                        className="text-indigo-500 cursor-not-allowed"
                       />
                     </div>
-                    <div className="text-[11px] font-semibold text-indigo-400">
-                      Punctaj Academic & Compatibilitate
+                    <div className="text-[11px] font-semibold text-amber-400/90">
+                      Indisponibil (fără câmp de medie în profil)
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
-                      Departajarea se face pe baza scorului de potrivire tehnică (tag-uri de competență dobândite conform catalogului ULBS).
+                    <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
+                      Opțiune dezactivată până la introducerea mediei academice în modelul StudentProfile. Departajarea activă folosește APPLICATION_ORDER.
                     </p>
                   </div>
                 </label>

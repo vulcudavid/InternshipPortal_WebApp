@@ -131,7 +131,7 @@ Unde:
 ## 7. Contracte Server Actions - Modul Student (`src/app/actions/student.ts`)
 
 ### 7.1 Profil Academic & Social
-- `updateStudentProfile(data)`: Salvare headline, bio, telefon, link-uri GitHub, LinkedIn, portofoliu și selecție specializare ULBS.
+- `updateStudentProfile(data)`: Salvare headline, bio, telefon, link-uri GitHub, LinkedIn, portofoliu, selecție specializare ULBS și consimțământ GDPR obligatoriu (`assertStudentGdprConsent(gdprConsent)`).
 - `updateStudentTags(tags)`: Sincronizare N:M în `student_tags` cu nivel de competență (BEGINNER, INTERMEDIATE, ADVANCED).
 
 ### 7.2 Gestiune CV
@@ -139,7 +139,7 @@ Unde:
 
 ### 7.3 Preferințe Ordonate Gale-Shapley (`StudentPreference`)
 - Constrângere DB: `@@unique([studentId, offerId])` și `@@unique([studentId, rank])`.
-- `addStudentPreference(offerId)`: Adăugare ofertă în preferințe la rangul `max + 1`.
+- `addStudentPreference(offerId)`: Adăugare ofertă în preferințe la rangul `max + 1` (necesită `profile.gdprConsent === true`).
 - `reorderStudentPreferences(orderedPreferenceIds)`: Reordonare tranzacțională în 2 pași cu ranguri negative temporare pentru prevenirea coliziunilor de cheie unică.
 - `removeStudentPreference(preferenceId)`: Ștergere și compactare 1..N a rangurilor rămase.
 
@@ -168,7 +168,8 @@ Unde:
 
 ### 10.1 Jurnal de Pontaj Săptămânal (`src/app/actions/work-log.ts`)
 - `createWorkLog({ placementId, date, hoursWorked, activitySummary })`: Adaugă o înregistrare de ore în jurnal. Accesibil exclusiv studentului al cărui plasament este `placementId` (ownership check pe `placement.studentId`). Validare: `hoursWorked` ∈ [0.5, 12], `date` ≤ azi.
-- `validateWorkLog(workLogId, feedback?)`: Tutorele firmei aprobă un pontaj (`status: APPROVED`), opțional cu feedback. Verificare: plasamentul asociat trebuie să aparțină companiei tutorelui autentificat.
+- `validateWorkLog(workLogId, feedback?)`: Tutorele firmei aprobă un pontaj (`status: VALIDATED_TUTOR`), opțional cu feedback. Verificare: plasamentul asociat trebuie să aparțină companiei tutorelui autentificat.
+- `validateWeeklyWorkLogsAction(placementId, weekKey, feedback?)`: Tutorele firmei aprobă atomic toate pontajele `PENDING` dintr-o săptămână calendaristică Luni–Duminică (`groupWorkLogsByWeek` / `parseWeekKeyRange` în `src/lib/work-log.ts`).
 - `rejectWorkLog(workLogId, feedback)`: Tutorele respinge un pontaj (`status: REJECTED`) cu feedback obligatoriu. Aceleași constrângeri de ownership ca `validateWorkLog`.
 
 ### 10.2 Fișă de Evaluare Finală (`src/app/actions/evaluation.ts`)
@@ -199,6 +200,7 @@ Unde:
 
 ### 12.3 Modul Setări Globale (`src/lib/settings.ts`)
 - `getSystemSettings()`: Obține setările globale de sistem (`SystemSettings`). Dacă înregistrarea `id: "global"` nu există, o inițializează cu valorile implicite: `requiredHours: 120`, `tieBreakerRule: APPLICATION_ORDER`.
+- `assertSupportedTieBreakerRule(rule)`: Acceptă `APPLICATION_ORDER` și respinge explicit `ACADEMIC_SCORE` (indisponibil fără câmp de medie pe `StudentProfile`).
 
 ## 13. Contracte Utilitare de Infrastructură (`src/lib/storage.ts`, `src/lib/audit.ts`, `src/lib/notifications.ts`)
 

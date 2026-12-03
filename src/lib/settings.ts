@@ -56,6 +56,17 @@ export async function getSystemSettings(): Promise<SystemSettingsData> {
   });
 }
 
+export function assertSupportedTieBreakerRule(rule: TieBreakerRule): void {
+  if (rule === TieBreakerRule.ACADEMIC_SCORE) {
+    throw new Error(
+      "Regula ACADEMIC_SCORE este indisponibilă deoarece profilul studentului nu conține o medie academică; utilizați APPLICATION_ORDER."
+    );
+  }
+  if (rule !== TieBreakerRule.APPLICATION_ORDER) {
+    throw new Error("Regula de departajare este invalidă. Valoare permisă: APPLICATION_ORDER.");
+  }
+}
+
 /**
  * Actualizează setările globale de practică și fereastra/lock-ul de matching
  */
@@ -84,9 +95,7 @@ export async function updateSystemSettings(params: {
   }
 
   if (params.tieBreakerRule !== undefined) {
-    if (!Object.values(TieBreakerRule).includes(params.tieBreakerRule)) {
-      throw new Error("Regula de departajare este invalidă. Valori permise: APPLICATION_ORDER, ACADEMIC_SCORE.");
-    }
+    assertSupportedTieBreakerRule(params.tieBreakerRule);
     dataToUpdate.tieBreakerRule = params.tieBreakerRule;
   }
 

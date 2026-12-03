@@ -31,8 +31,7 @@
 
 ## Ce nu am terminat și de ce
 
-- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40`, `#43`, `#42` și `#44` rezolvate în `main`, `#41` rezolvat pe branch `security/41-hardening-auth-headers-cv`):
-  - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
+- **Status audit evaluare (2026-12-03 – 2026-12-04)**: Toate cele 6 issue-uri din auditul de evaluare (`#40`, `#41`, `#42`, `#43`, `#44`, `#45`) sunt rezolvate (`#40`–`#44` în `main`, `#45` pe branch `feat/45-gdpr-worklog-weekly-tiebreaker`) și documentate în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`).
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).
 - **Email OTP în medii fără cheie API**: pe mediile locale unde `BREVO_API_KEY` și `SMTP_HOST` nu sunt configurate, codurile OTP de verificare `@ulbsibiu.ro` sunt logate în consola serverului (`[MAILER FALLBACK]`) conform [`src/lib/mailer.ts`](src/lib/mailer.ts#L81-L84).
 

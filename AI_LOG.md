@@ -328,3 +328,19 @@
 - Anterior, `resendVerificationCode` și `registerStudent` foloseau `Math.random()`, token-ul de sesiune HMAC nu avea `exp` în payload, iar link-ul extern de CV permitea `http://` și `localhost`; toate au fost remediate cu validare strictă și acoperite prin teste unitare dedicate.
 **Validare**: `npx vitest run src/lib/auth-domain.test.ts src/lib/security-hardening.test.ts src/lib/matching.test.ts`, `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
 **Status final**: ✅ done
+
+
+---
+
+### S-025 | 2026-12-04 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Conformitate GDPR obligatorie, grupare & validare săptămânală `WorkLog` și clarificare `ACADEMIC_SCORE` (GitHub Issue #45).
+**Unealtă / Prompt**: Impunere `gdprConsent === true` (`assertStudentGdprConsent`), creare `src/lib/work-log.ts` (`groupWorkLogsByWeek`, `parseWeekKeyRange`), acțiune `validateWeeklyWorkLogsAction` + UI săptămânal în `WorkLogValidator`, dezactivare `ACADEMIC_SCORE` în `SettingsTab` + `assertSupportedTieBreakerRule` în `settings.ts`, teste în `src/lib/compliance-weekly.test.ts` și actualizare registru (`Q-012`, `ADR-017`, `CONTRACTS.md`).
+**Ce a generat AI-ul**:
+- `assertStudentGdprConsent` (`src/lib/gdpr.ts`) integrat în `updateStudentProfile`, `addStudentPreference` și `ProfileEditor`, plus `gdprConsent: true` în `prisma/seed.ts`.
+- `src/lib/work-log.ts`, `validateWeeklyWorkLogsAction` (`src/app/actions/work-log.ts`) și UI săptămânal cu buton „Validează săptămâna” în `src/components/company/work-log-validator.tsx`.
+- `assertSupportedTieBreakerRule` (`src/lib/settings.ts`), dezactivare `ACADEMIC_SCORE` în `src/components/admin/settings-tab.tsx` și actualizare `src/lib/admin.test.ts`.
+- Suită unitară `src/lib/compliance-weekly.test.ts`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Anterior, `gdprConsent` era opțional, pontajele se validau doar individual fără total săptămânal, iar `ACADEMIC_SCORE` era selectabil fără a avea câmp de medie în DB; toate cele 3 au fost aliniate și acoperite cu teste automate.
+**Validare**: `npx vitest run src/lib/compliance-weekly.test.ts src/lib/auth-domain.test.ts src/lib/security-hardening.test.ts src/lib/matching.test.ts`, `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
+**Status final**: ✅ done
