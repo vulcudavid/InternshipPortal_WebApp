@@ -1,6 +1,6 @@
 import assert from "assert";
 import { describe, it } from "vitest";
-import { runGaleShapley, handleMinimalReallocation } from "./matching";
+import { runGaleShapley, handleMinimalReallocation, buildOfferStudentRanking } from "./matching";
 
 describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
   // Scenariul 1: Gale-Shapley Standard Many-to-One
@@ -251,5 +251,94 @@ describe("Matching Engine (Gale-Shapley & Minimal Reallocation)", () => {
     assert.strictEqual(matchMap.get("stud-top"), "off-target");
     assert.strictEqual(matchMap.get("stud-mediu"), undefined);
     assert.ok(result.unassignedStudents.includes("stud-mediu"));
+  });
+
+  // Scenariul 10: Prevenire overbooking când locurile sunt ocupate de plasamente PENDING_CONFIRMATION (Issue #42)
+  it("10. nu face overbooking pe o ofertă cu capacitate 1 ocupată de un plasament PENDING_CONFIRMATION", () => {
+    const occupiedPlacements = [
+      { studentId: "stud-pending", offerId: "off-A" }, // ocupă singurul loc disponibil
+    ];
+
+    const students = [
+      { studentId: "stud-pending", preferences: ["off-A"] },
+      { studentId: "stud-affected", preferences: ["off-withdrawn", "off-A"] },
+    ];
+
+    const offers = [
+      { offerId: "off-A", capacity: 1, studentRanking: ["stud-pending", "stud-affected"] },
+    ];
+
+    const realloc = handleMinimalReallocation(
+      [...occupiedPlacements, { studentId: "stud-affected", offerId: "off-withdrawn" }],
+      { type: "COMPANY_WITHDREW_OFFER", offerId: "off-withdrawn" },
+      offers,
+      students
+    );
+
+    assert.strictEqual(realloc.newlyAssigned.length, 0);
+    assert.strictEqual(
+      realloc.updatedPlacements.filter((p) => p.offerId === "off-A").length,
+      1
+    );
+  });
+
+  // Scenariul 11: Ramura STUDENT_REFUSED verifică explicit currentFilled < offer.capacity (Issue #42)
+  it("11. ramura STUDENT_REFUSED nu alocă un candidat nou dacă oferta nu are capacitate liberă", () => {
+    const occupiedPlacements = [
+      { studentId: "stud-refused", offerId: "off-A" },
+      { studentId: "stud-existing", offerId: "off-A" }, // capacitatea reală e 1, deci după refuz rămâne plină
+    ];
+
+    const students = [
+      { studentId: "stud-refused", preferences: ["off-A"] },
+      { studentId: "stud-existing", preferences: ["off-A"] },
+      { studentId: "stud-backup", preferences: ["off-A"] },
+    ];
+
+    const offers = [
+      {
+        offerId: "off-A",
+        capacity: 1,
+        studentRanking: ["stud-refused", "stud-existing", "stud-backup"],
+      },
+    ];
+
+    const realloc = handleMinimalReallocation(
+      occupiedPlacements,
+      { type: "STUDENT_REFUSED", studentId: "stud-refused", offerId: "off-A" },
+      offers,
+      students
+    );
+
+    assert.strictEqual(realloc.newlyAssigned.length, 0);
+    assert.strictEqual(
+      realloc.updatedPlacements.filter((p) => p.offerId === "off-A").length,
+      1
+    );
+  });
+
+  // Scenariul 12: Clasament parțial al firmei păstrează aplicanții neordonați eligibili (Issue #42)
+  it("12. clasament parțial al firmei (1 din 3 ordonați): ceilalți 2 rămân eligibili după cel ordonat explicit", () => {
+    const students = [
+      { studentId: "stud-1", preferences: ["off-A"] },
+      { studentId: "stud-2", preferences: ["off-A"] },
+      { studentId: "stud-3", preferences: ["off-A"] },
+    ];
+
+    const offers = [
+      {
+        offerId: "off-A",
+        capacity: 2,
+        studentRanking: ["stud-3"], // Firma a ordonat explicit doar pe stud-3
+      },
+    ];
+
+    const effectiveRanking = buildOfferStudentRanking(["stud-3"], ["stud-1", "stud-2"]);
+    assert.deepStrictEqual(effectiveRanking, ["stud-3", "stud-1", "stud-2"]);
+
+    const result = runGaleShapley(students, offers);
+    const assigned = result.allocations.map((a) => a.studentId).sort();
+    assert.deepStrictEqual(assigned, ["stud-1", "stud-3"]);
+    assert.deepStrictEqual(result.unassignedStudents, ["stud-2"]);
   });
 });

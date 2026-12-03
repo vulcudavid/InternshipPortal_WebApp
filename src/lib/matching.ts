@@ -27,6 +27,36 @@ export interface MatchingResult {
 }
 
 /**
+ * Construiește clasamentul complet al unei oferte:
+ * 1. Studenții ordonați explicit de firmă, în ordinea aleasă.
+ * 2. Aplicanții rămași (care au oferta în preferințe, dar nu au fost ordonați explicit),
+ *    adăugați determinist după cei ordonați explicit.
+ */
+export function buildOfferStudentRanking(
+  explicitRanking: string[],
+  unrankedApplicantIds: string[]
+): string[] {
+  const seen = new Set<string>();
+  const combined: string[] = [];
+
+  for (const sId of explicitRanking) {
+    if (!seen.has(sId)) {
+      seen.add(sId);
+      combined.push(sId);
+    }
+  }
+
+  for (const sId of unrankedApplicantIds) {
+    if (!seen.has(sId)) {
+      seen.add(sId);
+      combined.push(sId);
+    }
+  }
+
+  return combined;
+}
+
+/**
  * Algoritmul Gale-Shapley cu capacități (Student-Proposing Deferred Acceptance).
  * Garantează stabilitatea alocării (nu există nicio pereche student-firmă care s-ar prefera reciproc
  * peste alocarea actuală respectând capacitățile).
@@ -44,8 +74,14 @@ export function runGaleShapley(
     offerCapacityMap.set(offer.offerId, offer.capacity);
     offerCurrentMatches.set(offer.offerId, []);
 
+    const unrankedApplicants = students
+      .filter((s) => s.preferences.includes(offer.offerId))
+      .map((s) => s.studentId)
+      .sort((a, b) => a.localeCompare(b));
+    const effectiveRanking = buildOfferStudentRanking(offer.studentRanking, unrankedApplicants);
+
     const rankMap = new Map<string, number>();
-    offer.studentRanking.forEach((studentId, index) => {
+    effectiveRanking.forEach((studentId, index) => {
       rankMap.set(studentId, index); // index mai mic = prioritate mai mare
     });
     offerRankingMap.set(offer.offerId, rankMap);
@@ -193,20 +229,28 @@ export function handleMinimalReallocation(
     }
     affectedStudents.push(exception.studentId);
 
-    // 2. Oferta are acum un loc vacant
+    // 2. Oferta are acum un loc vacant (doar dacă mai există capacitate disponibilă)
     const offer = offers.find((o) => o.offerId === exception.offerId);
     if (offer) {
-      const alreadyPlacedStudents = new Set(updatedPlacements.map((p) => p.studentId));
+      const currentFilled = updatedPlacements.filter((p) => p.offerId === offer.offerId).length;
+      if (currentFilled < offer.capacity) {
+        const alreadyPlacedStudents = new Set(updatedPlacements.map((p) => p.studentId));
+        const unrankedApplicants = students
+          .filter((s) => s.preferences.includes(offer.offerId))
+          .map((s) => s.studentId)
+          .sort((a, b) => a.localeCompare(b));
+        const effectiveRanking = buildOfferStudentRanking(offer.studentRanking, unrankedApplicants);
 
-      // Căutăm următorul student disponibil din clasamentul companiei care nu este deja confirmat
-      for (const candidateId of offer.studentRanking) {
-        if (!alreadyPlacedStudents.has(candidateId) && candidateId !== exception.studentId) {
-          // Verificăm dacă studentul acceptă această ofertă în lista sa de preferințe
-          const candPref = students.find((s) => s.studentId === candidateId);
-          if (candPref && candPref.preferences.includes(offer.offerId)) {
-            updatedPlacements.push({ studentId: candidateId, offerId: offer.offerId });
-            newlyAssigned.push({ studentId: candidateId, offerId: offer.offerId });
-            break;
+        // Căutăm următorul student disponibil din clasamentul companiei care nu este deja plasat
+        for (const candidateId of effectiveRanking) {
+          if (!alreadyPlacedStudents.has(candidateId) && candidateId !== exception.studentId) {
+            // Verificăm dacă studentul acceptă această ofertă în lista sa de preferințe
+            const candPref = students.find((s) => s.studentId === candidateId);
+            if (candPref && candPref.preferences.includes(offer.offerId)) {
+              updatedPlacements.push({ studentId: candidateId, offerId: offer.offerId });
+              newlyAssigned.push({ studentId: candidateId, offerId: offer.offerId });
+              break;
+            }
           }
         }
       }
@@ -244,7 +288,8 @@ export function handleMinimalReallocation(
         if (!off) continue;
 
         const currentFilled = offerFilledCount.get(prefOfferId) || 0;
-        if (currentFilled < off.capacity && off.studentRanking.includes(studentId)) {
+        const effectiveRanking = buildOfferStudentRanking(off.studentRanking, [studentId]);
+        if (currentFilled < off.capacity && effectiveRanking.includes(studentId)) {
           updatedPlacements.push({ studentId, offerId: prefOfferId });
           newlyAssigned.push({ studentId, offerId: prefOfferId });
           offerFilledCount.set(prefOfferId, currentFilled + 1);

@@ -380,3 +380,23 @@ Seed-ul local anterior folosea companii fictive (`Continental`, `Siemens`, `NTT 
    - Elimină firmele fictive și le înlocuiește cu cele 3 organizații reale din `INTERVIEW.md` (**Graffino Software SRL**, **Asociația Hub Colaborativ (HubCo)**, **ifm Sibiu**), cu datele reale colectate (CUI/sediu/oferte) și conturi sintetice `.local` pentru demo local.
 
 
+## ADR-014: Protecție Capacitate la Realocarea Minimală și Eligibilitate la Clasament Parțial (Issue #42)
+
+- **Data**: 2026-12-04
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+1. `runMinimalReallocationAction` (`src/app/actions/coordinator.ts`) și `cancelPlacementByCompany` (`src/app/actions/company.ts`) numărau doar plasamentele `CONFIRMED`, ignorând `PENDING_CONFIRMATION` — putând depăși `slotsTotal`.
+2. Ramura `STUDENT_REFUSED` din `handleMinimalReallocation` (`src/lib/matching.ts`) nu verifica explicit `currentFilled < offer.capacity`.
+3. Când o firmă ordona doar o parte dintre aplicanți (`applicantRanks`), aplicanții neordonați erau respinși complet în loc să rămână eligibili după cei ordonați explicit.
+
+### 2. Decizia de Arhitectură
+1. **Calcul Capacitate Ocupată (`CONFIRMED` + `PENDING_CONFIRMATION`)**:
+   - Atât `runMinimalReallocationAction`, cât și `cancelPlacementByCompany` tratează ca locuri ocupate plasamentele cu status `CONFIRMED` sau `PENDING_CONFIRMATION` (menținând `CONFIRMED` strict înghețate).
+2. **Gardă Explicită pe `STUDENT_REFUSED`**:
+   - În `handleMinimalReallocation`, ramura `STUDENT_REFUSED` verifică `currentFilled < offer.capacity` înainte de a aloca următorul candidat.
+3. **Clasament Parțial (`buildOfferStudentRanking`)**:
+   - Helper determinist `buildOfferStudentRanking(explicitRanking, unrankedApplicantIds)` în `src/lib/matching.ts`: păstrează pe primele poziții studenții ordonați explicit de firmă și adaugă determinist aplicanții neordonați la final, aplicat unitar în `runGaleShapley`, `handleMinimalReallocation`, `coordinator.ts` și `company.ts`.
+
+

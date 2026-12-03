@@ -554,4 +554,138 @@ describe("Twist P14 & DoD 2: Stabilitate, Realocare Minimală și Forțare Manua
     });
     assert.ok(notif, "Studentul realocat trebuie notificat");
   });
+
+  it("8. runMinimalReallocationAction nu depășește capacitatea când oferta este ocupată de un plasament PENDING_CONFIRMATION (Issue #42)", async () => {
+    const uniquePrefix = `twist-cap-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const coordUser = await prisma.user.create({
+      data: {
+        email: `${uniquePrefix}-coord@ulbsibiu.ro`,
+        passwordHash: "hash",
+        firstName: "Coord",
+        lastName: "Cap",
+        role: UserRole.COORDINATOR,
+      },
+    });
+    createdUserIds.push(coordUser.id);
+
+    const compUser = await prisma.user.create({
+      data: {
+        email: `${uniquePrefix}-comp@corp.ro`,
+        passwordHash: "hash",
+        firstName: "Comp",
+        lastName: "Cap",
+        role: UserRole.COMPANY_TUTOR,
+        companyProfile: {
+          create: {
+            companyName: `Comp Cap ${uniquePrefix}`,
+            cuiCif: `RO-CAP-${uniquePrefix}`,
+            address: "Sibiu",
+            city: "Sibiu",
+            offers: {
+              create: [
+                {
+                  title: "Ofertă Capacitate 1",
+                  description: "1 loc",
+                  slotsTotal: 1,
+                  slotsAvailable: 0,
+                  location: "Sibiu",
+                  startDate: new Date("2026-07-01"),
+                  endDate: new Date("2026-09-30"),
+                  tutorName: "Tutore",
+                  tutorEmail: `${uniquePrefix}-tut@corp.ro`,
+                  status: OfferStatus.ACTIVE,
+                },
+                {
+                  title: "Ofertă Retrasă",
+                  description: "Retrasă",
+                  slotsTotal: 1,
+                  slotsAvailable: 0,
+                  location: "Sibiu",
+                  startDate: new Date("2026-07-01"),
+                  endDate: new Date("2026-09-30"),
+                  tutorName: "Tutore",
+                  tutorEmail: `${uniquePrefix}-tut@corp.ro`,
+                  status: OfferStatus.CLOSED,
+                },
+              ],
+            },
+          },
+        },
+      },
+      include: { companyProfile: { include: { offers: true } } },
+    });
+    createdUserIds.push(compUser.id);
+
+    const activeOffer = compUser.companyProfile!.offers.find((o) => o.status === OfferStatus.ACTIVE)!;
+    const closedOffer = compUser.companyProfile!.offers.find((o) => o.status === OfferStatus.CLOSED)!;
+
+    const pendingStud = await prisma.user.create({
+      data: {
+        email: `${uniquePrefix}-pend@ulbsibiu.ro`,
+        passwordHash: "hash",
+        firstName: "Pending",
+        lastName: "Student",
+        role: UserRole.STUDENT,
+        studentProfile: {
+          create: { specialization: "Calculatoare", studyYear: 3, group: "331" },
+        },
+      },
+      include: { studentProfile: true },
+    });
+    createdUserIds.push(pendingStud.id);
+
+    const neplasatStud = await prisma.user.create({
+      data: {
+        email: `${uniquePrefix}-nepl@ulbsibiu.ro`,
+        passwordHash: "hash",
+        firstName: "Neplasat",
+        lastName: "Student",
+        role: UserRole.STUDENT,
+        studentProfile: {
+          create: { specialization: "Calculatoare", studyYear: 3, group: "332" },
+        },
+      },
+      include: { studentProfile: true },
+    });
+    createdUserIds.push(neplasatStud.id);
+
+    await prisma.studentPreference.createMany({
+      data: [
+        { studentId: pendingStud.studentProfile!.id, offerId: activeOffer.id, rank: 1 },
+        { studentId: neplasatStud.studentProfile!.id, offerId: activeOffer.id, rank: 1 },
+      ],
+    });
+
+    await prisma.placement.create({
+      data: {
+        studentId: pendingStud.studentProfile!.id,
+        offerId: activeOffer.id,
+        status: PlacementStatus.PENDING_CONFIRMATION,
+      },
+    });
+
+    await prisma.placement.create({
+      data: {
+        studentId: neplasatStud.studentProfile!.id,
+        offerId: closedOffer.id,
+        status: PlacementStatus.NEPLASAT,
+      },
+    });
+
+    mockGetCurrentUser.mockResolvedValue({
+      id: coordUser.id,
+      role: UserRole.COORDINATOR,
+    });
+
+    await runMinimalReallocationAction();
+
+    const activePlacements = await prisma.placement.findMany({
+      where: {
+        offerId: activeOffer.id,
+        status: { in: [PlacementStatus.CONFIRMED, PlacementStatus.PENDING_CONFIRMATION] },
+      },
+    });
+    assert.strictEqual(activePlacements.length, 1, "Nu trebuie să depășească slotsTotal = 1");
+  });
 });
