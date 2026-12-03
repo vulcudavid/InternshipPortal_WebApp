@@ -295,3 +295,19 @@
 - Atât `runMinimalReallocationAction`, cât și `cancelPlacementByCompany` ignorau plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, putând produce overbooking; în plus, aplicanții neordonați dintr-un clasament parțial erau respinși. Ambele au fost remediate unitar și acoperite cu teste de regresie.
 **Validare**: `npx vitest run src/lib/matching.test.ts` (12/12 `PASSED`), `npm run lint` (`PASSED`), `npm run build` (`PASSED`) și `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
 **Status final**: ✅ done
+
+
+---
+
+### S-023 | 2026-12-04 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Completare cazuri lipsă în `matching.test.ts`, extragere helper confirmare în masă și comparație vizuală PDF în `README.md` (GitHub Issue #44).
+**Unealtă / Prompt**: Adăugare scenarii pentru `preferences: []` și `studentRanking: []`, înlocuire test inline din `matching.test.ts:105` cu `applyBulkPlacementConfirmation`, regenerare `conventie-pdf-preview.png` + generare `conventie-original-preview.png` din `.docx`, tabel side-by-side în `README.md` și actualizare registru (`Q-011`, `ADR-015`).
+**Ce a generat AI-ul**:
+- `applyBulkPlacementConfirmation` în `src/lib/matching.ts`, integrat în `confirmAllPlacements` (`src/app/actions/coordinator.ts`).
+- Actualizare scenariu 5 și adăugare scenariile `13` (`preferences: []`) și `14` (`studentRanking: []`) în `src/lib/matching.test.ts`.
+- Actualizare `scripts/generate-pdf-preview.ts` (date Graffino din `INTERVIEW.md`), regenerare `docs/images/conventie-pdf-preview.png` și generare `docs/images/conventie-original-preview.png` cu `qlmanage`.
+- Comparație vizuală alăturată în `README.md` și actualizare `OPEN-QUESTIONS.md`, `DECISIONS.md`, `SUBMISSION.md`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Testul 5 din `matching.test.ts` verifica o funcție anonimă inline, nu codul real al aplicației, iar preview-ul PDF din `README.md` era vechi (cu `ţ` cu sedilă și fără original alăturat); ambele au fost corectate și verificate vizual.
+**Validare**: `npx vitest run src/lib/matching.test.ts` (14/14 `PASSED`), `npm run lint` (`PASSED`), `npm run build` (`PASSED`), `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
+**Status final**: ✅ done

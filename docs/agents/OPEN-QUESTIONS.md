@@ -81,10 +81,10 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 
 ---
 
-### Q-011 | 2026-12-03 | open
+### Q-011 | 2026-12-03 | answered
 **Modul**: Teste Matching & Preview PDF (`src/lib/matching.test.ts`, `README.md`) — [GitHub Issue #44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44)
-**Problemă**: Lipsesc teste pentru student fără preferințe (`preferences: []`) și ofertă fără aplicanți (`studentRanking: []`), testul de confirmare în masă (`matching.test.ts:105`) testează cod inline, iar `docs/images/conventie-pdf-preview.png` nu este regenerat post-fix diacritice și nu are comparație alăturată cu originalul `.docx`.
-**Acțiune planificată**: Completare teste în `matching.test.ts`, regenerare preview PDF și comparație alăturată în `README.md`.
+**Problemă**: Lipseau teste pentru student fără preferințe (`preferences: []`) și ofertă fără aplicanți (`studentRanking: []`), testul de confirmare în masă (`matching.test.ts:105`) testa un `Map` inline, iar `docs/images/conventie-pdf-preview.png` era anterior fix-ului de diacritice și fără comparație alăturată cu originalul `.docx` în `README.md`.
+**Rezolvare**: Extras helper-ul pur `applyBulkPlacementConfirmation` din `confirmAllPlacements` (`src/lib/matching.ts`) și testat direct în `src/lib/matching.test.ts` (scenariul 5), adăugate scenariile `13` (`preferences: []`) și `14` (`studentRanking: []`), regenerat `docs/images/conventie-pdf-preview.png` cu diacritice `ș/ț` corecte și adăugat `docs/images/conventie-original-preview.png` în comparația alăturată din `README.md`.
 
 ---
 

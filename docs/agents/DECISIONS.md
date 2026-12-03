@@ -400,3 +400,16 @@ Seed-ul local anterior folosea companii fictive (`Continental`, `Siemens`, `NTT 
    - Helper determinist `buildOfferStudentRanking(explicitRanking, unrankedApplicantIds)` în `src/lib/matching.ts`: păstrează pe primele poziții studenții ordonați explicit de firmă și adaugă determinist aplicanții neordonați la final, aplicat unitar în `runGaleShapley`, `handleMinimalReallocation`, `coordinator.ts` și `company.ts`.
 
 
+## ADR-015: Extragere Helper Pur `applyBulkPlacementConfirmation` pentru Confirmarea în Masă (Issue #44)
+
+- **Data**: 2026-12-04
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+Testul de confirmare în masă din `src/lib/matching.test.ts` (scenariul 5) simula tranziția `PENDING_CONFIRMATION -> CONFIRMED` cu o logică inline, fără a apela cod real din aplicație.
+
+### 2. Decizia de Arhitectură
+- Logica pură de filtrare și tranziție a fost extrasă în helper-ul exportat `applyBulkPlacementConfirmation(placements)` din `src/lib/matching.ts`, utilizat de Server Action-ul `confirmAllPlacements` (`src/app/actions/coordinator.ts`) și testat direct în `src/lib/matching.test.ts`.
+
+

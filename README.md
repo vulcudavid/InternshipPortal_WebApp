@@ -95,10 +95,13 @@ Generatorul nativ Node.js bazat pe `pdfkit` produce documentul oficial al Conven
 > - *Soluția implementată*: în `src/lib/pdf/generate-convention-pdf.ts` a fost eliminat fallback-ul pe fonturi standard (impunând `Roboto-Regular.ttf` și `Roboto-Bold.ttf`), a fost introdus helper-ul `normalizeRomanianText` (normalizare NFC + conversie `Ş/ş/Ţ/ţ` -> `Ș/ș/Ț/ț`) aplicat atât la măsurare (`heightOfString` / `widthOfString`), cât și la randare (`text`), iar `drawTable` (Anexa 1, pct. 12) calculează dinamic înălțimea rândurilor și inserează pagină nouă înainte de depășirea marginii inferioare. Pentru rularea în producție (Docker / Railway), `Dockerfile` și `next.config.ts` (`outputFileTracingIncludes`) includ explicit `src/lib/conventions/fonts/` și `src/lib/conventions/assets/`.
 > - *Testare*: testele unitare fără DB din `src/lib/conventions/convention.test.ts` validează normalizarea și generarea buffer-ului PDF; rularea completă a suitei de integrare (`npm test`) necesită pornirea instanței locale PostgreSQL (`npm run db:up`).
 
-<div align="center">
-  <img src="docs/images/conventie-pdf-preview.png" alt="Previzualizare Convenție de Practică ULBS PDF" width="700" style="border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15);" />
-  <p><em>Figura 1: Previzualizarea Convenției Oficiale de Practică ULBS generată dinamic (100% conformă cu șablonul oficial Facultatea de Inginerie)</em></p>
-</div>
+### Comparație vizuală alăturată: Original (`.docx` ULBS) vs. Generat automat (PDF aplicație)
+
+| Original (`.docx` ULBS) | Generat automat (PDF aplicație) |
+|:---:|:---:|
+| ![Șablon original ULBS DOCX](docs/images/conventie-original-preview.png) | ![Convenție generată automat PDF](docs/images/conventie-pdf-preview.png) |
+
+*Notă de fidelitate*: PDF-ul generat dinamic păstrează identic structura antetului (sigla ULBS + linia de separare), preambulul, toate cele 12 articole, Anexa 1 și Anexa 2 din șablonul oficial `.docx`, populând câmpurile din baza de date și randând corect diacriticele românești cu virgulă dedesubt (`ș`, `ț`, `ă`, `â`, `î`) prin fonturile TrueType `Roboto`.
 
 ### Câmpuri extra adăugate în schema DB pentru conformitate 1:1 cu formularul real ULBS
 
