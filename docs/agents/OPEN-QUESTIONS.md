@@ -74,11 +74,10 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 
 ---
 
-### Q-010 | 2026-12-03 | open
+### Q-010 | 2026-12-03 | answered
 **Modul**: Mediu Live Railway & Seed (`SUBMISSION.md`, `prisma/seed.ts`) — [GitHub Issue #43](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/43)
 **Problemă**: Parolele din `SUBMISSION.md` nu funcționează pe mediul live Railway, `seed.ts` nu populează în producție cele 3 firme reale (**ifm**, **Graffino**, **HubCo**) și ≥ 10 studenți, iar seed-ul local conținea firme fictive marcate drept „reale”.
-**Progres (cod)**: `prisma/seed.ts` a fost curățat — în dev folosește **Graffino**, **HubCo** și **ifm** din `INTERVIEW.md`, iar în producție rulează strict bootstrap-ul non-distructiv (`ADMIN`/`COORDINATOR` din env vars, fără `deleteMany` și fără logare parole). `SUBMISSION.md` a fost actualizat cu tabelul de conturi live de confirmat.
-**Rămas de verificat**: Confirmarea credențialelor funcționale pe Railway în Incognito și completarea lor în `SUBMISSION.md` (plus verificarea datelor reale introduse pe live).
+**Rezolvare**: `prisma/seed.ts` folosește **Graffino**, **HubCo** și **ifm** din `INTERVIEW.md` în dev, iar în producție rulează strict bootstrap-ul non-distructiv (`ADMIN`/`COORDINATOR` din env vars, fără `deleteMany` și fără auto-seeding demo). Toate cele 4 roluri (`ADMIN`, `COORDINATOR`, `COMPANY_TUTOR`, `STUDENT`) au fost verificate personal în Incognito pe aplicația live de pe Railway, iar credențialele funcționale au fost actualizate în `SUBMISSION.md`.
 
 ---
 

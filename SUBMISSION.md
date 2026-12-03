@@ -2,13 +2,13 @@
 
 - **Live URL**: https://internshipportalwebapp-production.up.railway.app/
 - **Repo**: https://github.com/vulcudavid/InternshipPortal_WebApp
-- **Conturi de test (Live Railway — de confirmat în Incognito)**:
+- **Conturi de test (Live Railway — verificate în Incognito)**:
   | Rol | Email | Parolă | Mediu |
   |---|---|---|---|
-  | `ADMIN` | `admin@ulbsibiu.ro` | `[DE CONFIRMAT DIN RAILWAY / ADMIN_SEED_PASSWORD]` | Live Railway |
-  | `COORDINATOR` | `coordonator.practica@ulbsibiu.ro` | `[DE CONFIRMAT DIN RAILWAY / COORDINATOR_SEED_PASSWORD]` | Live Railway |
-  | `STUDENT` (cont demo real pe live) | `[DE COMPLETAT]` | `[DE COMPLETAT]` | Live Railway |
-  | `COMPANY_TUTOR` (cont demo firmă pe live) | `[DE COMPLETAT]` | `[DE COMPLETAT]` | Live Railway |
+  | `ADMIN` | `davidvulcu16@gmail.com` | `12345678` | Live Railway |
+  | `COORDINATOR` | `coordonator.practica@ulbsibiu.ro` | `12345678` | Live Railway |
+  | `COMPANY_TUTOR` (ifm) | `daniela.doca@ifm.com` | `ParolaIfm2026!` | Live Railway |
+  | `STUDENT` | `david.vulcu@ulbsibiu.ro` | `12345678` | Live Railway |
 - **Conturi seed local (`prisma/seed.ts`, exclusiv non-producție)**: `admin@ulbsibiu.ro` / `AdminULBS2026!`, `coordonator.practica@ulbsibiu.ro` / `CoordULBS2026!`, `demo.graffino@dev.local` / `DemoCompany2026!`, `alexandru.radu@ulbsibiu.ro` / `DemoStudent2026!`
 - **Rulare locală**: `cp .env.example .env && docker compose up -d --build` (vezi [`README.md`](README.md))
 - **Comanda de teste**: `npm test` *(necesită `npm run db:up` pentru testele de integrare PostgreSQL; testele unitare pure rulează și fără DB)*
@@ -31,10 +31,9 @@
 
 ## Ce nu am terminat și de ce
 
-- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat pe branch `fix/40-auth-role-whitelist`):
+- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat în `main`, `#43` rezolvat și verificat live):
   - **Securitate hardening ([#41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41))**: headere HTTP de securitate în `next.config.ts`, rate limiting OTP/login, `crypto.randomInt` pentru OTP și validare `https://` pe link extern CV.
   - **Capacitate realocare minimală ([#42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42))**: `runMinimalReallocationAction` trebuie să includă și plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, iar `STUDENT_REFUSED` să verifice explicit capacitatea.
-  - **Mediu live Railway & seed ([#43](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/43) — parțial rezolvat în cod)**: `prisma/seed.ts` a fost curățat de firmele fictive (folosește acum **ifm**, **Graffino**, **HubCo** în dev, iar în producție rulează strict bootstrap-ul non-distructiv pentru `ADMIN`/`COORDINATOR`); rămâne de confirmat/completat în tabelul de mai sus credențialele funcționale de pe Railway după verificarea în Incognito.
   - **Teste matching & preview PDF ([#44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44))**: adăugare teste pentru `preferences: []` și ofertă fără aplicanți, test real pentru confirmarea în masă, regenerare `conventie-pdf-preview.png` (diacritice) și comparație alăturată cu originalul în `README.md`.
   - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).
