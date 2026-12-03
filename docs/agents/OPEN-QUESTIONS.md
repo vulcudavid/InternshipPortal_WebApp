@@ -60,10 +60,10 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 
 ---
 
-### Q-008 | 2026-12-03 | open
-**Modul**: Securitate & Hardening (`next.config.ts`, `src/lib/auth.ts`, `src/app/api/cv/[studentId]/route.ts`) — [GitHub Issue #41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41)
-**Problemă**: Lipsesc headerele HTTP de securitate (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), lipsă rate limiting pe login/OTP, `Math.random()` la generarea OTP, expirare sesiune doar în cookie și open redirect minor pe `cvUrl` extern.
-**Acțiune planificată**: Adăugare `headers()` în `next.config.ts`, `crypto.randomInt` + rate limiting, validare `https://` pe link-uri CV.
+### Q-008 | 2026-12-03 | answered
+**Modul**: Securitate & Hardening (`next.config.ts`, `src/lib/auth.ts`, `src/lib/rate-limit.ts`, `src/lib/cv-url.ts`, `src/app/api/cv/[studentId]/route.ts`) — [GitHub Issue #41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41)
+**Problemă**: Lipseau headerele HTTP de securitate (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), lipsea rate limiting pe login/OTP, `Math.random()` era folosit la generarea OTP, expirarea sesiunii era verificată doar în cookie și exista open redirect minor pe `cvUrl` extern.
+**Rezolvare**: Configurate `headers()` în `next.config.ts` (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`), înlocuit `Math.random()` cu `crypto.randomInt` (`generateOtpCode`), adăugat `src/lib/rate-limit.ts` (max 5 eșecuri / 15 min pe login și OTP), inclus `exp` semnat în token-ul HMAC de sesiune, și adăugat `validateExternalCvUrl` (`https://` strict, fără host-uri locale/credențiale) în `saveCvLink` și `GET /api/cv/[studentId]`, cu teste în `src/lib/security-hardening.test.ts`.
 
 ---
 

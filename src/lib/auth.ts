@@ -4,8 +4,10 @@ import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { sendVerificationCodeEmail } from "@/lib/mailer";
 import { UserRole, EngineeringDomain } from "@prisma/client";
+import { isRateLimited, recordFailedAttempt, resetRateLimit } from "@/lib/rate-limit";
 
 const SESSION_COOKIE_NAME = "web2_session_user_id";
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 zile
 
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET;
@@ -18,31 +20,72 @@ function getAuthSecret(): string {
   return secret;
 }
 
-function signSessionUserId(userId: string): string {
-  const sig = crypto
-    .createHmac("sha256", getAuthSecret())
-    .update(userId)
-    .digest("hex");
-  return `${userId}.${sig}`;
+/**
+ * Generează un cod numeric OTP de 6 cifre folosind CSPRNG (crypto.randomInt).
+ */
+export function generateOtpCode(): string {
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
-function verifySessionCookie(cookieValue: string | undefined): string | null {
+export function signSessionUserId(
+  userId: string,
+  ttlMs = SESSION_TTL_MS,
+  now = Date.now()
+): string {
+  const exp = now + ttlMs;
+  const payloadB64 = Buffer.from(JSON.stringify({ uid: userId, exp }), "utf8").toString(
+    "base64url"
+  );
+  const sig = crypto
+    .createHmac("sha256", getAuthSecret())
+    .update(payloadB64)
+    .digest("hex");
+  return `${payloadB64}.${sig}`;
+}
+
+export function verifySessionCookie(
+  cookieValue: string | undefined,
+  now = Date.now()
+): string | null {
   if (!cookieValue) return null;
   const dotIndex = cookieValue.lastIndexOf(".");
   if (dotIndex === -1) return null;
 
-  const userId = cookieValue.slice(0, dotIndex);
+  const payloadB64 = cookieValue.slice(0, dotIndex);
   const sig = cookieValue.slice(dotIndex + 1);
+  if (!payloadB64 || !sig) return null;
+
   const expectedSig = crypto
     .createHmac("sha256", getAuthSecret())
-    .update(userId)
+    .update(payloadB64)
     .digest("hex");
 
   const sigBuf = Buffer.from(sig, "hex");
   const expectedBuf = Buffer.from(expectedSig, "hex");
-  if (sigBuf.length !== expectedBuf.length) return null;
+  if (sigBuf.length === 0 || sigBuf.length !== expectedBuf.length) return null;
 
-  return crypto.timingSafeEqual(sigBuf, expectedBuf) ? userId : null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")) as {
+      uid?: unknown;
+      exp?: unknown;
+    };
+    if (typeof parsed?.uid !== "string" || parsed.uid.length === 0) {
+      return null;
+    }
+    if (typeof parsed?.exp !== "number" || !Number.isFinite(parsed.exp)) {
+      return null;
+    }
+    if (now >= parsed.exp) {
+      return null;
+    }
+    return parsed.uid;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -106,8 +149,8 @@ export async function registerStudent(params: {
 
   const passwordHash = hashPassword(params.password);
 
-  // Generare cod numeric aleatoriu din 6 cifre
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  // Generare cod numeric aleatoriu din 6 cifre folosind CSPRNG
+  const code = generateOtpCode();
   const verificationCodeHash = await bcrypt.hash(code, 10);
   const verificationCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minute
 
@@ -266,6 +309,14 @@ export async function registerUser(params: {
 export async function verifyEmailCode(email: string, code: string) {
   const normalizedEmail = email.toLowerCase().trim();
   const cleanCode = code.trim();
+  const otpRateKey = `otp:${normalizedEmail}`;
+
+  const rateCheck = isRateLimited(otpRateKey);
+  if (rateCheck.limited) {
+    throw new Error(
+      `Prea multe încercări eșuate pentru codul OTP. Solicitați un cod nou sau încercați peste ${rateCheck.retryAfterSeconds} secunde.`
+    );
+  }
 
   if (!cleanCode || cleanCode.length !== 6) {
     throw new Error("Codul de verificare trebuie să conțină exact 6 cifre.");
@@ -284,6 +335,7 @@ export async function verifyEmailCode(email: string, code: string) {
   }
 
   if (user.emailVerified) {
+    resetRateLimit(otpRateKey);
     return {
       success: true,
       message: "Adresa de email este deja verificată.",
@@ -302,8 +354,23 @@ export async function verifyEmailCode(email: string, code: string) {
 
   const isMatch = await bcrypt.compare(cleanCode, user.verificationCodeHash);
   if (!isMatch) {
+    const attempt = recordFailedAttempt(otpRateKey);
+    if (attempt.limited) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          verificationCodeHash: null,
+          verificationCodeExpiresAt: null,
+        },
+      });
+      throw new Error(
+        "Prea multe încercări eșuate. Codul OTP a fost invalidat; vă rugăm să solicitați un cod nou."
+      );
+    }
     throw new Error("Codul de verificare introdus este incorect.");
   }
+
+  resetRateLimit(otpRateKey);
 
   // Marcare email ca verificat și ștergere hash OTP
   const updatedUser = await prisma.user.update({
@@ -375,9 +442,10 @@ export async function resendVerificationCode(email: string) {
     }
   }
 
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  const code = generateOtpCode();
   const verificationCodeHash = await bcrypt.hash(code, 10);
   const verificationCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  resetRateLimit(`otp:${normalizedEmail}`);
 
   await prisma.user.update({
     where: { id: user.id },
@@ -410,8 +478,18 @@ export function isDemoLoginEnabled(): boolean {
  * Autentificare utilizator
  */
 export async function loginUser(email: string, password: string) {
+  const normalizedEmail = email.toLowerCase().trim();
+  const loginRateKey = `login:${normalizedEmail}`;
+
+  const rateCheck = isRateLimited(loginRateKey);
+  if (rateCheck.limited) {
+    throw new Error(
+      `Prea multe încercări eșuate de autentificare. Încercați din nou peste ${rateCheck.retryAfterSeconds} secunde.`
+    );
+  }
+
   const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase().trim() },
+    where: { email: normalizedEmail },
     include: {
       studentProfile: true,
       companyProfile: true,
@@ -419,6 +497,7 @@ export async function loginUser(email: string, password: string) {
   });
 
   if (!user) {
+    recordFailedAttempt(loginRateKey);
     throw new Error("Date de autentificare incorecte (email sau parolă greșită).");
   }
 
@@ -444,8 +523,11 @@ export async function loginUser(email: string, password: string) {
       : user.passwordHash === password || user.passwordHash.startsWith("demo_");
 
   if (!isMatch) {
+    recordFailedAttempt(loginRateKey);
     throw new Error("Date de autentificare incorecte (email sau parolă greșită).");
   }
+
+  resetRateLimit(loginRateKey);
 
   try {
     const cookieStore = await cookies();

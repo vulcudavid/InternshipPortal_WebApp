@@ -311,3 +311,20 @@
 - Testul 5 din `matching.test.ts` verifica o funcție anonimă inline, nu codul real al aplicației, iar preview-ul PDF din `README.md` era vechi (cu `ţ` cu sedilă și fără original alăturat); ambele au fost corectate și verificate vizual.
 **Validare**: `npx vitest run src/lib/matching.test.ts` (14/14 `PASSED`), `npm run lint` (`PASSED`), `npm run build` (`PASSED`), `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
 **Status final**: ✅ done
+
+
+---
+
+### S-024 | 2026-12-04 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Security hardening — security headers, OTP CSPRNG & rate limiting, expirare criptografică sesiune HMAC și protecție open redirect CV (GitHub Issue #41).
+**Unealtă / Prompt**: Configurare `headers()` în `next.config.ts`, creare `src/lib/rate-limit.ts` și `src/lib/cv-url.ts`, actualizare `src/lib/auth.ts`, `src/app/actions/student.ts`, `src/app/api/cv/[studentId]/route.ts`, adăugare teste în `src/lib/security-hardening.test.ts` și actualizare registru (`Q-008`, `ADR-016`, `CONTRACTS.md`).
+**Ce a generat AI-ul**:
+- `headers()` în `next.config.ts` (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+- `src/lib/rate-limit.ts` (fereastră 15 min, max 5 încercări, cleanup automat, `resetRateLimit`) integrat în `loginUser` și `verifyEmailCode`.
+- `generateOtpCode` cu `crypto.randomInt`, `signSessionUserId` / `verifySessionCookie` cu `exp` semnat HMAC în `src/lib/auth.ts`.
+- `validateExternalCvUrl` în `src/lib/cv-url.ts`, aplicat în `saveCvLink` și `GET /api/cv/[studentId]`.
+- Suită unitară `src/lib/security-hardening.test.ts` + reset rate limit în `beforeEach` în `email-verification.test.ts` și `security-rbac.test.ts`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Anterior, `resendVerificationCode` și `registerStudent` foloseau `Math.random()`, token-ul de sesiune HMAC nu avea `exp` în payload, iar link-ul extern de CV permitea `http://` și `localhost`; toate au fost remediate cu validare strictă și acoperite prin teste unitare dedicate.
+**Validare**: `npx vitest run src/lib/auth-domain.test.ts src/lib/security-hardening.test.ts src/lib/matching.test.ts`, `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
+**Status final**: ✅ done

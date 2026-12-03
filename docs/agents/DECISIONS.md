@@ -413,3 +413,24 @@ Testul de confirmare în masă din `src/lib/matching.test.ts` (scenariul 5) simu
 - Logica pură de filtrare și tranziție a fost extrasă în helper-ul exportat `applyBulkPlacementConfirmation(placements)` din `src/lib/matching.ts`, utilizat de Server Action-ul `confirmAllPlacements` (`src/app/actions/coordinator.ts`) și testat direct în `src/lib/matching.test.ts`.
 
 
+## ADR-016: Security Hardening — Security Headers, OTP CSPRNG & Rate Limiting, Expirare Sesiune HMAC și Validare Link CV (Issue #41)
+
+- **Data**: 2026-12-04
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+Auditul de securitate a identificat lipsa headerelor HTTP de securitate în `next.config.ts`, utilizarea `Math.random()` la generarea codului OTP, lipsa rate limiting-ului pe login/OTP, lipsa expirării criptografice în payload-ul sesiunii HMAC și un open redirect minor pe link-urile externe de CV (`http://` permis).
+
+### 2. Decizia de Arhitectură
+1. **Security Headers (`next.config.ts`)**:
+   - Configurat `async headers()` pe `/(.*)` cu `X-Frame-Options: DENY` (aplicația nu folosește iframe-uri interne), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` și `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+2. **OTP Criptografic & Rate Limiting (`src/lib/auth.ts`, `src/lib/rate-limit.ts`)**:
+   - `generateOtpCode()` folosește `crypto.randomInt(100000, 1000000)`.
+   - `src/lib/rate-limit.ts` implementează limitare în memorie cu fereastră de 15 minute (max 5 eșecuri) și cleanup automat, aplicată pe `login:<email>` (reset la login reușit) și `otp:<email>` (invalidare OTP la depășirea pragului).
+3. **Expirare Verificată Criptografic în Sesiunea HMAC (`src/lib/auth.ts`)**:
+   - `signSessionUserId` semnează `base64url({ uid, exp })`; `verifySessionCookie` verifică mai întâi semnătura HMAC (timing-safe) și apoi `Date.now() < payload.exp`.
+4. **Protecție Open Redirect pe Link-uri CV (`src/lib/cv-url.ts`)**:
+   - `validateExternalCvUrl` impune exclusiv `https://`, respingând `http://`, `javascript:`, `data:`, `//...`, credențiale în URL și host-uri locale (`localhost`, `127.0.0.1`, `0.0.0.0`, `::1`); aplicat în `saveCvLink` și `GET /api/cv/[studentId]`.
+
+

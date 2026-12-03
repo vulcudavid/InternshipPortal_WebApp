@@ -236,7 +236,7 @@ Unde:
 | ID Contract | Metodă & Rută | Rol Necesar | Răspunsuri Principale |
 |---|---|---|---|
 | `C-01` | `GET / POST /api/auth/demo` | Public (doar dacă `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="true"`) | `200`, `400`, `403` (`DEMO_LOGIN_DISABLED`) |
-| `C-02` | `GET /api/cv/[studentId]` | `STUDENT` (propriu), `COMPANY_TUTOR` (Privacy Gate), `COORDINATOR`, `ADMIN` | `200` (`application/pdf`), `401`, `403`, `404` |
+| `C-02` | `GET /api/cv/[studentId]` | `STUDENT` (propriu), `COMPANY_TUTOR` (Privacy Gate), `COORDINATOR`, `ADMIN` | `200` (`application/pdf`), `307` (`https://` validat), `400`, `401`, `403`, `404` |
 | `C-03` | `GET /api/conventions/[conventionId]/download` | `STUDENT` (titular), `COMPANY_TUTOR` (ofertă), `COORDINATOR`, `ADMIN` | `200` (`application/pdf` / imagine), `401`, `403`, `404` |
 | `C-04` | `GET /api/conventions/[conventionId]/preview` | `STUDENT` (titular), `COMPANY_TUTOR` (ofertă), `COORDINATOR`, `ADMIN` | `200` (`text/html`), `401`, `403`, `404` |
 | `C-05` | `GET /api/admin/companies` | `ADMIN` | `200`, `403`, `500` |
@@ -251,9 +251,11 @@ Unde:
 | `C-14` | `GET /api/admin/audit-logs` | `ADMIN` | `200`, `403`, `500` |
 | `C-15` | `GET /api/admin/notifications` | `ADMIN` | `200`, `403`, `500` |
 
-## 16. Contracte Blocare Matching & Domeniu (`src/lib/auth.ts`, `src/lib/settings.ts`)
+## 16. Contracte Blocare Matching, Autentificare & Hardening (`src/lib/auth.ts`, `src/lib/rate-limit.ts`, `src/lib/cv-url.ts`, `src/lib/settings.ts`)
 - **`isUlbsEmail(email)`** (`src/lib/auth.ts`): Acceptă exclusiv `domain === "ulbsibiu.ro"` (validat în `src/lib/auth-domain.test.ts`).
 - **`isAllowedPublicRegistrationRole(role)` / `registerUser` / `registerAction`** (`src/lib/auth.ts`, `src/app/actions/auth.ts`): Auto-înregistrarea publică este restricționată prin whitelist strict exclusiv la `STUDENT` (cu verificare OTP `@ulbsibiu.ro`) și `COMPANY_TUTOR`. Orice tentativă cu `ADMIN` sau `COORDINATOR` este respinsă cu `403 Forbidden` (Issue `#40`).
+- **Sesiune HMAC, OTP CSPRNG & Rate Limiting** (`src/lib/auth.ts`, `src/lib/rate-limit.ts`): Token-ul de sesiune semnat HMAC-SHA256 include timestamp-ul `exp` verificat pe server (`verifySessionCookie`), codurile OTP sunt generate cu `crypto.randomInt` (`generateOtpCode`), iar `loginUser` și `verifyEmailCode` aplică rate limiting (max 5 eșecuri / 15 min) (Issue `#41`).
+- **`validateExternalCvUrl(rawUrl)`** (`src/lib/cv-url.ts`): Impune strict `https://` și blochează URL-uri protocol-relative, credențiale și adrese locale în `saveCvLink` și `GET /api/cv/[studentId]`.
 - **`MatchingLock` (`SystemSettings`)**: `matchingStatus` (`IDLE` → `RUNNING` → `COMPLETED`) verificat atomic prin `updateMany({ where: { id: "global", matchingStatus: "IDLE" } })` în `runMatchingAction`, cu validare prealabilă a ferestrei `matchingStartAt`..`matchingEndAt` (testat în `src/lib/matching-lock.test.ts`).
 
 
