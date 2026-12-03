@@ -2,7 +2,14 @@
 
 - **Live URL**: https://internshipportalwebapp-production.up.railway.app/
 - **Repo**: https://github.com/vulcudavid/InternshipPortal_WebApp
-- **Conturi de test**: `admin@ulbsibiu.ro` / `AdminULBS2026!` · `coordonator.practica@ulbsibiu.ro` / `CoordULBS2026!` · conturi demo local în [`prisma/seed.ts`](prisma/seed.ts) (`recruitment@continental-sibiu.com` / `DemoCompany2026!`, `alexandru.radu@ulbsibiu.ro` / `DemoStudent2026!`)
+- **Conturi de test (Live Railway — verificate în Incognito)**:
+  | Rol | Email | Parolă | Mediu |
+  |---|---|---|---|
+  | `ADMIN` | `davidvulcu16@gmail.com` | `12345678` | Live Railway |
+  | `COORDINATOR` | `coordonator.practica@ulbsibiu.ro` | `12345678` | Live Railway |
+  | `COMPANY_TUTOR` (ifm) | `daniela.doca@ifm.com` | `ParolaIfm2026!` | Live Railway |
+  | `STUDENT` | `david.vulcu@ulbsibiu.ro` | `12345678` | Live Railway |
+- **Conturi seed local (`prisma/seed.ts`, exclusiv non-producție)**: `admin@ulbsibiu.ro` / `AdminULBS2026!`, `coordonator.practica@ulbsibiu.ro` / `CoordULBS2026!`, `demo.graffino@dev.local` / `DemoCompany2026!`, `alexandru.radu@ulbsibiu.ro` / `DemoStudent2026!`
 - **Rulare locală**: `cp .env.example .env && docker compose up -d --build` (vezi [`README.md`](README.md))
 - **Comanda de teste**: `npm test` *(necesită `npm run db:up` pentru testele de integrare PostgreSQL; testele unitare pure rulează și fără DB)*
 - **Client real**: **ifm Sibiu**, **Graffino Software SRL**, **Asociația Hub Colaborativ (HubCo)** & **Facultatea de Inginerie ULBS** ([`INTERVIEW.md`](INTERVIEW.md), [`docs/evidence/`](docs/evidence/))
@@ -24,10 +31,9 @@
 
 ## Ce nu am terminat și de ce
 
-- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat pe branch `fix/40-auth-role-whitelist`):
+- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat în `main`, `#43` rezolvat și verificat live):
   - **Securitate hardening ([#41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41))**: headere HTTP de securitate în `next.config.ts`, rate limiting OTP/login, `crypto.randomInt` pentru OTP și validare `https://` pe link extern CV.
   - **Capacitate realocare minimală ([#42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42))**: `runMinimalReallocationAction` trebuie să includă și plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, iar `STUDENT_REFUSED` să verifice explicit capacitatea.
-  - **Mediu live Railway & seed ([#43](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/43))**: sincronizarea conturilor de test funcționale pe live cu `SUBMISSION.md`, datele celor 3 firme reale (**ifm**, **Graffino**, **HubCo**) și ≥ 10 studenți pe live, plus alinierea `prisma/seed.ts`.
   - **Teste matching & preview PDF ([#44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44))**: adăugare teste pentru `preferences: []` și ofertă fără aplicanți, test real pentru confirmarea în masă, regenerare `conventie-pdf-preview.png` (diacritice) și comparație alăturată cu originalul în `README.md`.
   - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).
@@ -60,7 +66,7 @@ Scenariul de mai jos demonstrează **realocarea minimală** fără re-rularea co
 - **Conturi seed local (`prisma/seed.ts`)**:
   - `ADMIN`: `admin@ulbsibiu.ro` (`AdminULBS2026!`)
   - `COORDINATOR`: `coordonator.practica@ulbsibiu.ro` (`CoordULBS2026!`)
-  - `COMPANY_TUTOR` (3 conturi dev): `recruitment@continental-sibiu.com`, `careers@siemens-sibiu.ro`, `hr.sibiu@nttdata.ro` (`DemoCompany2026!`)
+  - `COMPANY_TUTOR` (3 conturi dev conform `INTERVIEW.md`): `demo.graffino@dev.local`, `demo.hubco@dev.local`, `demo.ifm@dev.local` (`DemoCompany2026!`)
   - `STUDENT` (10 conturi dev `@ulbsibiu.ro`): `alexandru.radu@ulbsibiu.ro` .. `ana.constantinescu@ulbsibiu.ro` (`DemoStudent2026!`)
 - **Variabile personale P14**:
   1. `tieBreakerRule` (`APPLICATION_ORDER` | `ACADEMIC_SCORE`) în `SystemSettings` ([`src/lib/settings.ts`](src/lib/settings.ts#L36-L126))
