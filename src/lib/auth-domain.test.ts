@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UserRole } from "@prisma/client";
-import { isUlbsEmail } from "./auth";
+import { isUlbsEmail, isAllowedPublicRegistrationRole } from "./auth";
 
 const mockRegisterUser = vi.fn();
 
@@ -86,5 +86,35 @@ describe("Validare domeniu email ULBS (Issue #8)", () => {
 
     expect(res.success).toBe(true);
     expect(mockRegisterUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("respinge escaladarea de privilegii cu role=ADMIN în registerAction (Issue #40)", async () => {
+    const res = await registerAction(
+      null,
+      buildRegisterForm("atacator@ulbsibiu.ro", UserRole.ADMIN)
+    );
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain("403 Forbidden");
+    expect(mockRegisterUser).not.toHaveBeenCalled();
+  });
+
+  it("respinge auto-înregistrarea cu role=COORDINATOR în registerAction (Issue #40)", async () => {
+    const res = await registerAction(
+      null,
+      buildRegisterForm("coord.fals@ulbsibiu.ro", UserRole.COORDINATOR)
+    );
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain("403 Forbidden");
+    expect(mockRegisterUser).not.toHaveBeenCalled();
+  });
+
+  it("permite exclusiv STUDENT și COMPANY_TUTOR în isAllowedPublicRegistrationRole", () => {
+    expect(isAllowedPublicRegistrationRole(UserRole.STUDENT)).toBe(true);
+    expect(isAllowedPublicRegistrationRole(UserRole.COMPANY_TUTOR)).toBe(true);
+    expect(isAllowedPublicRegistrationRole(UserRole.ADMIN)).toBe(false);
+    expect(isAllowedPublicRegistrationRole(UserRole.COORDINATOR)).toBe(false);
+    expect(isAllowedPublicRegistrationRole("SUPERADMIN")).toBe(false);
   });
 });

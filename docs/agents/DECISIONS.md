@@ -343,3 +343,23 @@ Pe lângă algoritmul Gale-Shapley și blocarea concurentă (`ADR-010`), configu
    - `src/lib/pdf/generate-convention-pdf.ts` și `src/lib/conventions/generator.ts` generează direct în Node.js convenția oficială ULBS pe 5 pagini A4 folosind `pdfkit` și fonturile `Roboto-Regular.ttf` / `Roboto-Bold.ttf` (diacritice UTF-8 complete), eliminând dependența de `soffice --headless` în containerele Docker și Railway.
 
 
+## ADR-012: Whitelist Strict de Roluri la Auto-Înregistrarea Publică (Issue #40)
+
+- **Data**: 2026-12-03
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+Înregistrarea publică (`registerAction` în `src/app/actions/auth.ts` și `registerUser` în `src/lib/auth.ts`) accepta parametrul `role` direct din `FormData` fără whitelist pe server, permițând teoretic escaladarea de privilegii către `ADMIN` sau auto-înregistrarea ca `COORDINATOR` fără verificare OTP.
+
+### 2. Decizia de Arhitectură
+1. **Whitelist Strict pe Server (`src/lib/auth.ts`)**:
+   - Definită constanta `ALLOWED_PUBLIC_REGISTRATION_ROLES = new Set([UserRole.STUDENT, UserRole.COMPANY_TUTOR])` și helper-ul `isAllowedPublicRegistrationRole(role)`.
+   - Atât `registerAction`, cât și `registerUser` resping explicit orice alt rol (`ADMIN`, `COORDINATOR` sau valori arbitrare) cu mesaj `403 Forbidden`, înainte de orice operațiune în baza de date sau emitere de cookie.
+   - Conturile `ADMIN` și `COORDINATOR` se creează exclusiv prin `prisma/seed.ts` sau de către un administrator autentificat (`adminCreateUser`).
+2. **Aliniere UI (`src/components/auth-card.tsx`)**:
+   - Eliminată opțiunea `COORDINATOR` și câmpul `<input type="hidden" name="role">` din formularul public de înregistrare; selecția este restrânsă la radio inputs `STUDENT` și `COMPANY_TUTOR`.
+3. **Validare Automată**:
+   - Teste unitare în `src/lib/auth-domain.test.ts` și teste de integrare în `src/lib/security-rbac.test.ts` care verifică blocarea tentativelor `role=ADMIN` și `role=COORDINATOR`.
+
+

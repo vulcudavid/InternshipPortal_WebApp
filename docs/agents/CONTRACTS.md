@@ -252,6 +252,7 @@ Unde:
 
 ## 16. Contracte Blocare Matching & Domeniu (`src/lib/auth.ts`, `src/lib/settings.ts`)
 - **`isUlbsEmail(email)`** (`src/lib/auth.ts`): Acceptă exclusiv `domain === "ulbsibiu.ro"` (validat în `src/lib/auth-domain.test.ts`).
+- **`isAllowedPublicRegistrationRole(role)` / `registerUser` / `registerAction`** (`src/lib/auth.ts`, `src/app/actions/auth.ts`): Auto-înregistrarea publică este restricționată prin whitelist strict exclusiv la `STUDENT` (cu verificare OTP `@ulbsibiu.ro`) și `COMPANY_TUTOR`. Orice tentativă cu `ADMIN` sau `COORDINATOR` este respinsă cu `403 Forbidden` (Issue `#40`).
 - **`MatchingLock` (`SystemSettings`)**: `matchingStatus` (`IDLE` → `RUNNING` → `COMPLETED`) verificat atomic prin `updateMany({ where: { id: "global", matchingStatus: "IDLE" } })` în `runMatchingAction`, cu validare prealabilă a ferestrei `matchingStartAt`..`matchingEndAt` (testat în `src/lib/matching-lock.test.ts`).
 
 

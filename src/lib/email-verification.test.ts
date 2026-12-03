@@ -183,7 +183,7 @@ describe("Email Verification (OTP) & Student Auth Suite", () => {
       })
     ).rejects.toThrow(/instituțională/i);
 
-    // 8.2 Coordonator cu email extern (@yahoo.com)
+    // 8.2 Coordonatorul nu se poate auto-înregistra public (blocat cu 403 Forbidden - Issue #40)
     await expect(
       registerUser({
         email: `prof-${timestamp}@yahoo.com`,
@@ -192,7 +192,7 @@ describe("Email Verification (OTP) & Student Auth Suite", () => {
         lastName: "Ionescu",
         role: UserRole.COORDINATOR,
       })
-    ).rejects.toThrow(/instituțională/i);
+    ).rejects.toThrow(/403 Forbidden/i);
 
     // 8.3 Reprezentant companie parteneră (COMPANY_TUTOR) se poate înregistra cu email corporativ (non-ULBS)
     const companyUser = await registerUser({

@@ -28,7 +28,7 @@ import {
 
 export function AuthCard() {
   const [tab, setTab] = useState<"login" | "register">("login");
-  const [selectedRole, setSelectedRole] = useState<"STUDENT" | "COMPANY_TUTOR" | "COORDINATOR">("STUDENT");
+  const [selectedRole, setSelectedRole] = useState<"STUDENT" | "COMPANY_TUTOR">("STUDENT");
 
   const [loginState, loginFormAction, isLoginPending] = useActionState(loginAction, null);
   const [registerState, registerFormAction, isRegisterPending] = useActionState(registerAction, null);
@@ -431,47 +431,45 @@ export function AuthCard() {
               <label className="block text-xs font-semibold text-sky-300/90 uppercase tracking-wider mb-2">
                 Alegeți Tipul de Cont
               </label>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedRole("STUDENT")}
-                  className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
+              <div className="grid grid-cols-2 gap-2">
+                <label
+                  className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1 cursor-pointer ${
                     selectedRole === "STUDENT"
                       ? "border-sky-400 bg-sky-500/15 text-sky-200 font-bold shadow-[0_0_15px_rgba(14,165,233,0.2)]"
                       : "border-sky-500/20 bg-[#070D19]/60 text-slate-400 hover:text-slate-200 hover:border-sky-500/30"
                   }`}
                 >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="STUDENT"
+                    checked={selectedRole === "STUDENT"}
+                    onChange={() => setSelectedRole("STUDENT")}
+                    className="sr-only"
+                  />
                   <GraduationCap className="w-5 h-5 text-sky-400" />
                   <span className="text-xs">Student</span>
-                </button>
+                </label>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedRole("COMPANY_TUTOR")}
-                  className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
+                <label
+                  className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1 cursor-pointer ${
                     selectedRole === "COMPANY_TUTOR"
                       ? "border-sky-400 bg-sky-500/15 text-sky-200 font-bold shadow-[0_0_15px_rgba(14,165,233,0.2)]"
                       : "border-sky-500/20 bg-[#070D19]/60 text-slate-400 hover:text-slate-200 hover:border-sky-500/30"
                   }`}
                 >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="COMPANY_TUTOR"
+                    checked={selectedRole === "COMPANY_TUTOR"}
+                    onChange={() => setSelectedRole("COMPANY_TUTOR")}
+                    className="sr-only"
+                  />
                   <Building2 className="w-5 h-5 text-cyan-400" />
                   <span className="text-xs">Firmă / Tutore</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedRole("COORDINATOR")}
-                  className={`p-3 rounded-xl border text-center transition flex flex-col items-center gap-1 ${
-                    selectedRole === "COORDINATOR"
-                      ? "border-sky-400 bg-sky-500/15 text-sky-200 font-bold shadow-[0_0_15px_rgba(14,165,233,0.2)]"
-                      : "border-sky-500/20 bg-[#070D19]/60 text-slate-400 hover:text-slate-200 hover:border-sky-500/30"
-                  }`}
-                >
-                  <ShieldCheck className="w-5 h-5 text-indigo-400" />
-                  <span className="text-xs">Coordonator</span>
-                </button>
+                </label>
               </div>
-              <input type="hidden" name="role" value={selectedRole} />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -507,9 +505,6 @@ export function AuthCard() {
                 {selectedRole === "STUDENT" && (
                   <span className="text-[10px] text-sky-400 font-normal">Obligatoriu @ulbsibiu.ro</span>
                 )}
-                {selectedRole === "COORDINATOR" && (
-                  <span className="text-[10px] text-indigo-400 font-normal">Obligatoriu @ulbsibiu.ro</span>
-                )}
               </label>
               <input
                 type="email"
@@ -518,8 +513,6 @@ export function AuthCard() {
                 placeholder={
                   selectedRole === "STUDENT"
                     ? "prenume.nume@ulbsibiu.ro"
-                    : selectedRole === "COORDINATOR"
-                    ? "prenume.nume@ulbsibiu.ro"
                     : "reprezentant@companie.ro"
                 }
                 className="w-full px-3 py-2 rounded-xl bg-[#070D19]/90 border border-sky-500/30 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30 text-sm"
@@ -527,8 +520,6 @@ export function AuthCard() {
               <p className="text-[11px] text-slate-400 mt-1">
                 {selectedRole === "STUDENT"
                   ? "Se acceptă exclusiv adrese instituționale (@ulbsibiu.ro)."
-                  : selectedRole === "COORDINATOR"
-                  ? "Se acceptă exclusiv adrese instituționale ale cadrelor didactice (@ulbsibiu.ro)."
                   : "Adresa de email profesională a tutorelui / reprezentantului companiei."}
               </p>
             </div>

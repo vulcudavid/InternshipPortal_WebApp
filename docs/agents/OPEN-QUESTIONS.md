@@ -48,3 +48,47 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 **Modul**: Design / UI
 **Întrebare**: Se folosește un singur design system (tokens din `DESIGN.md`) pentru toate rolurile (Student, Firmă, Coordonator, Admin) sau fiecare rol are o temă de culoare diferită?
 **Context**: Ghidul de laborator menționează mock-uri per ecran; e nevoie de confirmare pentru registry.yaml.
+
+---
+
+## Probleme & Audit Evaluare (2026-12-03)
+
+### Q-007 | 2026-12-03 | answered
+**Modul**: Autentificare & RBAC (`src/app/actions/auth.ts`, `src/lib/auth.ts`, `src/components/auth-card.tsx`) — [GitHub Issue #40](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/40)
+**Problemă**: `registerAction` citea `role` direct din `FormData`, iar `registerUser` nu aplica un whitelist de roluri pe server — permițând crearea de conturi `ADMIN` sau `COORDINATOR` fără verificare OTP.
+**Rezolvare**: Impunere whitelist strict pe server (`isAllowedPublicRegistrationRole` / `ALLOWED_PUBLIC_REGISTRATION_ROLES` = `{STUDENT, COMPANY_TUTOR}`) atât în `registerAction`, cât și în `registerUser` (respingere explicită `403 Forbidden` pentru `ADMIN` și `COORDINATOR`), eliminare buton `COORDINATOR` și `<input type="hidden" name="role">` din `AuthCard`, plus teste automate în `src/lib/auth-domain.test.ts` și `src/lib/security-rbac.test.ts`.
+
+---
+
+### Q-008 | 2026-12-03 | open
+**Modul**: Securitate & Hardening (`next.config.ts`, `src/lib/auth.ts`, `src/app/api/cv/[studentId]/route.ts`) — [GitHub Issue #41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41)
+**Problemă**: Lipsesc headerele HTTP de securitate (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), lipsă rate limiting pe login/OTP, `Math.random()` la generarea OTP, expirare sesiune doar în cookie și open redirect minor pe `cvUrl` extern.
+**Acțiune planificată**: Adăugare `headers()` în `next.config.ts`, `crypto.randomInt` + rate limiting, validare `https://` pe link-uri CV.
+
+---
+
+### Q-009 | 2026-12-03 | open
+**Modul**: Matching & Realocare Minimală (`src/app/actions/coordinator.ts`, `src/lib/matching.ts`) — [GitHub Issue #42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42)
+**Problemă**: `runMinimalReallocationAction` numără doar plasamentele `CONFIRMED` (ignorând `PENDING_CONFIRMATION`), ramura `STUDENT_REFUSED` din `handleMinimalReallocation` nu verifică explicit capacitatea, iar aplicanții neordonați de firmă sunt respinși complet.
+**Acțiune planificată**: Calcul capacitate ocupată incluzând `CONFIRMED` + `PENDING_CONFIRMATION`, verificare explicită de capacitate pe `STUDENT_REFUSED` + test de regresie.
+
+---
+
+### Q-010 | 2026-12-03 | open
+**Modul**: Mediu Live Railway & Seed (`SUBMISSION.md`, `prisma/seed.ts`) — [GitHub Issue #43](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/43)
+**Problemă**: Parolele din `SUBMISSION.md` nu funcționează pe mediul live Railway, `seed.ts` nu populează în producție cele 3 firme reale (**ifm**, **Graffino**, **HubCo**) și ≥ 10 studenți, iar seed-ul local conține firme fictive marcate drept „reale”.
+**Acțiune planificată**: Actualizare conturi funcționale pe live + `SUBMISSION.md`, populare date reale pe live și aliniere `prisma/seed.ts`.
+
+---
+
+### Q-011 | 2026-12-03 | open
+**Modul**: Teste Matching & Preview PDF (`src/lib/matching.test.ts`, `README.md`) — [GitHub Issue #44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44)
+**Problemă**: Lipsesc teste pentru student fără preferințe (`preferences: []`) și ofertă fără aplicanți (`studentRanking: []`), testul de confirmare în masă (`matching.test.ts:105`) testează cod inline, iar `docs/images/conventie-pdf-preview.png` nu este regenerat post-fix diacritice și nu are comparație alăturată cu originalul `.docx`.
+**Acțiune planificată**: Completare teste în `matching.test.ts`, regenerare preview PDF și comparație alăturată în `README.md`.
+
+---
+
+### Q-012 | 2026-12-03 | open
+**Modul**: GDPR, Pontaj Săptămânal & Tie-Breaker (`student.ts`, `work-log.ts`, `coordinator.ts`) — [GitHub Issue #45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45)
+**Problemă**: `gdprConsent` este opțional în UI/backend, `WorkLog` nu are grupare/validare săptămânală, iar `ACADEMIC_SCORE` din `TieBreakerRule` face fallback la `APPLICATION_ORDER`.
+**Acțiune planificată**: Impunere `gdprConsent` obligatoriu, grupare săptămânală `WorkLog` și implementare/clarificare `ACADEMIC_SCORE`.
