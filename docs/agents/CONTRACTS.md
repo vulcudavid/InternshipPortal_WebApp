@@ -225,9 +225,10 @@ Unde:
 - `getCoordinatorDashboardData()`: Agregare indicatori KPI (studenți eligibili, confirmate, în așteptare, nealocați, convenții lipsă, jurnale pe săptămâna curentă) și ultimele 50 de plasamente cu date relaționate.
 - `exportPlacementsCsv()`: Generare raport CSV cu toate plasamentele (fără date personale de contact GDPR: fără telefon/email).
 
-### 14.2 Anulare Plasament Firmă & Realocare Minimală (`src/app/actions/company.ts`, `src/app/actions/coordinator.ts`)
-- `cancelPlacementByCompany(placementId, reason)`: Firma anulează un plasament asociat ofertei sale (`CANCELLED_BY_COMPANY`) și declanșează `handleMinimalReallocation` pentru a găsi automat următorul candidat eligibil fără perturbarea studenților deja confirmați.
-- `runMinimalReallocationAction()`: Coordonatorul execută realocarea minimală pentru studenții `NEPLASAT` / `REFUSED_BY_STUDENT` / `CANCELLED_BY_COMPANY` fără a modifica plasamentele `CONFIRMED`.
+### 14.2 Anulare Plasament Firmă & Realocare Minimală (`src/app/actions/company.ts`, `src/app/actions/coordinator.ts`, `src/lib/matching.ts`)
+- `cancelPlacementByCompany(placementId, reason)`: Firma anulează un plasament asociat ofertei sale (`CANCELLED_BY_COMPANY`) și declanșează `handleMinimalReallocation` luând în calcul atât plasamentele `CONFIRMED`, cât și `PENDING_CONFIRMATION` pentru capacitatea ocupată, fără perturbarea studenților deja confirmați.
+- `runMinimalReallocationAction()`: Coordonatorul execută realocarea minimală pentru studenții `NEPLASAT` / `REFUSED_BY_STUDENT` / `CANCELLED_BY_COORDINATOR` luând în calcul capacitatea ocupată de `CONFIRMED` + `PENDING_CONFIRMATION` (păstrând `CONFIRMED` înghețate) și garda `currentFilled < offer.capacity` pe ramura `STUDENT_REFUSED`.
+- `buildOfferStudentRanking(explicitRanking, unrankedApplicantIds)`: Aplicanții ordonați explicit de firmă au prioritate, iar aplicanții neordonați (cu preferință exprimată) rămân eligibili determinist după aceștia.
 - `forceManualPlacement(studentId, offerId)`: Coordonatorul atribuie manual un student pe o ofertă cu locuri disponibile (păstrând studenții `CONFIRMED`), cu `AuditLog` și notificări.
 
 ## 15. Contracte Endpoint-uri REST (`C-01` .. `C-15`, sincronizate cu `API.md`)

@@ -31,9 +31,8 @@
 
 ## Ce nu am terminat și de ce
 
-- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` rezolvat în `main`, `#43` rezolvat și verificat live):
+- **Probleme deschise din auditul de evaluare (2026-12-03)** — documentate și în [`docs/agents/OPEN-QUESTIONS.md`](docs/agents/OPEN-QUESTIONS.md) (`Q-007`..`Q-012`; `#40` și `#43` rezolvate în `main`, `#42` rezolvat pe branch `fix/42-matching-reallocation-capacity`):
   - **Securitate hardening ([#41](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/41))**: headere HTTP de securitate în `next.config.ts`, rate limiting OTP/login, `crypto.randomInt` pentru OTP și validare `https://` pe link extern CV.
-  - **Capacitate realocare minimală ([#42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42))**: `runMinimalReallocationAction` trebuie să includă și plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, iar `STUDENT_REFUSED` să verifice explicit capacitatea.
   - **Teste matching & preview PDF ([#44](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/44))**: adăugare teste pentru `preferences: []` și ofertă fără aplicanți, test real pentru confirmarea în masă, regenerare `conventie-pdf-preview.png` (diacritice) și comparație alăturată cu originalul în `README.md`.
   - **Cerințe funcționale parțiale ([#45](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/45))**: `gdprConsent` obligatoriu, grupare/validare săptămânală `WorkLog` și implementare `ACADEMIC_SCORE`.
 - **Limitare operațională la rularea testelor locale**: 11 din cele 13 fișiere de test Vitest sunt teste de integrare pe PostgreSQL și necesită pornirea containerului local (`npm run db:up`) înainte de `npm test`; fără baza de date pornită, rulează doar testele unitare pure (ex. [`src/lib/conventions/convention.test.ts`](src/lib/conventions/convention.test.ts)).

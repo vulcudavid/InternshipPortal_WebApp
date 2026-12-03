@@ -3,7 +3,12 @@
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole, EngineeringDomain, OfferStatus, PlacementStatus, NotificationType, AuditActionType } from "@prisma/client";
-import { handleMinimalReallocation, OfferPreferences, StudentPreferences } from "@/lib/matching";
+import {
+  handleMinimalReallocation,
+  buildOfferStudentRanking,
+  OfferPreferences,
+  StudentPreferences,
+} from "@/lib/matching";
 import { createNotification } from "@/lib/notifications";
 import { logAuditEvent } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
@@ -520,10 +525,12 @@ export async function cancelPlacementByCompany(
       },
     });
 
-    // 2. Colectăm datele pentru realocare minimală
-    const confirmedPlacementsDb = await tx.placement.findMany({
+    // 2. Colectăm datele pentru realocare minimală (CONFIRMED + PENDING_CONFIRMATION ocupă capacitate)
+    const occupiedPlacementsDb = await tx.placement.findMany({
       where: {
-        status: PlacementStatus.CONFIRMED,
+        status: {
+          in: [PlacementStatus.CONFIRMED, PlacementStatus.PENDING_CONFIRMATION],
+        },
         id: { not: placementId },
       },
       select: {
@@ -538,13 +545,20 @@ export async function cancelPlacementByCompany(
         applicantRanks: {
           orderBy: { rank: "asc" },
         },
+        preferences: {
+          orderBy: [{ createdAt: "asc" }, { studentId: "asc" }],
+          select: { studentId: true },
+        },
       },
     });
 
     const offersInput: OfferPreferences[] = activeOffersDb.map((o) => ({
       offerId: o.id,
       capacity: o.slotsTotal,
-      studentRanking: o.applicantRanks.map((r) => r.studentId),
+      studentRanking: buildOfferStudentRanking(
+        o.applicantRanks.map((r) => r.studentId),
+        o.preferences.map((p) => p.studentId)
+      ),
     }));
 
     const studentsWithPrefs = await tx.studentProfile.findMany({
@@ -564,7 +578,7 @@ export async function cancelPlacementByCompany(
     }));
 
     const minimalResult = handleMinimalReallocation(
-      confirmedPlacementsDb,
+      occupiedPlacementsDb,
       {
         type: "STUDENT_REFUSED", // Efect identic: un loc devine liber la această ofertă
         studentId: placement.studentId,

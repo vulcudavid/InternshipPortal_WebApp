@@ -279,3 +279,19 @@
 - `prisma/seed.ts` afișa parolele de seed în consolă inclusiv când `NODE_ENV === "production"` și folosea companii fictive în dev; restricționat logarea parolelor la non-producție și aliniat seed-ul dev cu `INTERVIEW.md`. Verificarea efectivă a conturilor pe Railway rămâne de confirmat în Incognito.
 **Validare**: `npm test` (suite fără DB), `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
 **Status final**: ✅ done
+
+
+---
+
+### S-022 | 2026-12-04 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Remediere bug-uri de capacitate la realocarea minimală și eligibilitate la clasament parțial (GitHub Issue #42).
+**Unealtă / Prompt**: Includere `PENDING_CONFIRMATION` alături de `CONFIRMED` la calculul capacității ocupate în `runMinimalReallocationAction` și `cancelPlacementByCompany`, gardă explicită `currentFilled < offer.capacity` pe `STUDENT_REFUSED`, helper `buildOfferStudentRanking` pentru clasamente parțiale, plus teste de regresie și actualizare registru (`ADR-014`, `Q-009`).
+**Ce a generat AI-ul**:
+- `buildOfferStudentRanking` și gardă `currentFilled < offer.capacity` în `src/lib/matching.ts`.
+- Actualizare `runMinimalReallocationAction` (`src/app/actions/coordinator.ts`) și `cancelPlacementByCompany` (`src/app/actions/company.ts`) pentru calculul capacității (`CONFIRMED` + `PENDING_CONFIRMATION`) și clasament parțial.
+- Teste noi în `src/lib/matching.test.ts` (scenariile 10–12) și `src/lib/twist-reallocation.test.ts` (scenariul 8).
+- Actualizare `OPEN-QUESTIONS.md` (`Q-009`), `DECISIONS.md` (`ADR-014`), `CONTRACTS.md` (secțiunea 14.2) și `SUBMISSION.md`.
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- Atât `runMinimalReallocationAction`, cât și `cancelPlacementByCompany` ignorau plasamentele `PENDING_CONFIRMATION` la calculul locurilor ocupate, putând produce overbooking; în plus, aplicanții neordonați dintr-un clasament parțial erau respinși. Ambele au fost remediate unitar și acoperite cu teste de regresie.
+**Validare**: `npx vitest run src/lib/matching.test.ts` (12/12 `PASSED`), `npm run lint` (`PASSED`), `npm run build` (`PASSED`) și `python3 docs/agents/tools/ledger-lint.py` (`PASSED`).
+**Status final**: ✅ done

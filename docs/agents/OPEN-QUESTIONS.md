@@ -67,10 +67,10 @@ Fiecare întrebare primește un ID `Q-NNN`, data înregistrării și statusul.
 
 ---
 
-### Q-009 | 2026-12-03 | open
-**Modul**: Matching & Realocare Minimală (`src/app/actions/coordinator.ts`, `src/lib/matching.ts`) — [GitHub Issue #42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42)
-**Problemă**: `runMinimalReallocationAction` numără doar plasamentele `CONFIRMED` (ignorând `PENDING_CONFIRMATION`), ramura `STUDENT_REFUSED` din `handleMinimalReallocation` nu verifică explicit capacitatea, iar aplicanții neordonați de firmă sunt respinși complet.
-**Acțiune planificată**: Calcul capacitate ocupată incluzând `CONFIRMED` + `PENDING_CONFIRMATION`, verificare explicită de capacitate pe `STUDENT_REFUSED` + test de regresie.
+### Q-009 | 2026-12-03 | answered
+**Modul**: Matching & Realocare Minimală (`src/app/actions/coordinator.ts`, `src/app/actions/company.ts`, `src/lib/matching.ts`) — [GitHub Issue #42](https://github.com/vulcudavid/InternshipPortal_WebApp/issues/42)
+**Problemă**: `runMinimalReallocationAction` și `cancelPlacementByCompany` numărau doar plasamentele `CONFIRMED` (ignorând `PENDING_CONFIRMATION`), ramura `STUDENT_REFUSED` din `handleMinimalReallocation` nu verifica explicit capacitatea, iar aplicanții neordonați de firmă într-un clasament parțial erau respinși complet.
+**Rezolvare**: Numărare `CONFIRMED` + `PENDING_CONFIRMATION` la calculul locurilor ocupate în `runMinimalReallocationAction` și `cancelPlacementByCompany`, gardă explicită `currentFilled < offer.capacity` pe ramura `STUDENT_REFUSED`, helper `buildOfferStudentRanking` pentru păstrarea eligibilității aplicanților neordonați după cei ordonați explicit, plus teste de regresie în `src/lib/matching.test.ts` și `src/lib/twist-reallocation.test.ts`.
 
 ---
 
