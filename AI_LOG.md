@@ -264,3 +264,18 @@
 - Anterior, `registerAction` și `registerUser` acceptau orice `UserRole` trimis din formular (permițând `role=ADMIN` sau auto-înregistrare `COORDINATOR` fără OTP); blocat pe ambele straturi înainte de accesul la DB și acoperit prin teste unitare și de integrare.
 **Validare**: `npm test`, `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
 **Status final**: ✅ done
+
+
+---
+
+### S-021 | 2026-12-03 | Antigravity | Autor: David Vulcu
+**Scop sesiune**: Aliniere `prisma/seed.ts` la datele reale din `INTERVIEW.md`, separare bootstrap producție și audit configurație Railway (GitHub Issue #43).
+**Unealtă / Prompt**: Eliminare firme fictive din `seed.ts` (`Continental`, `Siemens`, `NTT DATA`), înlocuire cu `Graffino Software SRL`, `Asociația Hub Colaborativ (HubCo)` și `ifm Sibiu` în dev, păstrare bootstrap non-distructiv în producție, actualizare demo login & `SUBMISSION.md`.
+**Ce a generat AI-ul**:
+- Actualizare `prisma/seed.ts` (bootstrap non-distructiv în producție fără logare parole; firme din `INTERVIEW.md` în dev).
+- Actualizare `src/app/actions/auth.ts`, `src/app/api/auth/demo/route.ts`, `src/components/auth-card.tsx` și `src/lib/auth-domain.test.ts` (înlocuire `continental-sibiu.com` cu `demo.graffino@dev.local` / `hr@partner-company.ro`).
+- Actualizare `SUBMISSION.md` (tabel conturi live de confirmat), `docs/agents/DECISIONS.md` (`ADR-013`) și `docs/agents/OPEN-QUESTIONS.md` (`Q-010`).
+**Ce a fost greșit / incomplet & cum a fost corectat**:
+- `prisma/seed.ts` afișa parolele de seed în consolă inclusiv când `NODE_ENV === "production"` și folosea companii fictive în dev; restricționat logarea parolelor la non-producție și aliniat seed-ul dev cu `INTERVIEW.md`. Verificarea efectivă a conturilor pe Railway rămâne de confirmat în Incognito.
+**Validare**: `npm test` (suite fără DB), `npm run lint`, `npm run build` și `python3 docs/agents/tools/ledger-lint.py`.
+**Status final**: ✅ done

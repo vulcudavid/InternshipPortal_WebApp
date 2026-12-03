@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
     const demoAccounts: Record<string, { email: string; pass: string }> = {
       STUDENT: { email: "alexandru.radu@ulbsibiu.ro", pass: "DemoStudent2026!" },
-      COMPANY_TUTOR: { email: "recruitment@continental-sibiu.com", pass: "DemoCompany2026!" },
+      COMPANY_TUTOR: { email: "demo.graffino@dev.local", pass: "DemoCompany2026!" },
       COORDINATOR: {
         email: "coordonator.practica@ulbsibiu.ro",
         pass: process.env.COORDINATOR_SEED_PASSWORD || "CoordULBS2026!",

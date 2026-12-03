@@ -363,3 +363,20 @@ Pe lângă algoritmul Gale-Shapley și blocarea concurentă (`ADR-010`), configu
    - Teste unitare în `src/lib/auth-domain.test.ts` și teste de integrare în `src/lib/security-rbac.test.ts` care verifică blocarea tentativelor `role=ADMIN` și `role=COORDINATOR`.
 
 
+## ADR-013: Separare Strictă între Bootstrap-ul Non-Distructiv de Producție și Seed-ul Dev cu Date Reale (`INTERVIEW.md`)
+
+- **Data**: 2026-12-03
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+Seed-ul local anterior folosea companii fictive (`Continental`, `Siemens`, `NTT DATA`, CUI `RO12345678`) marcate drept „reale”, în timp ce mediul live Railway nu trebuie să primească niciodată date demo și nu trebuie să sufere ștergeri (`deleteMany`) la rularea `prisma db seed`.
+
+### 2. Decizia de Arhitectură
+1. **Producție (`NODE_ENV === "production"` în `prisma/seed.ts`)**:
+   - Bootstrap strict non-distructiv: execută `upsert` doar pentru nomenclatorul de `Tag`, `SystemSettings` (`update: {}`) și conturile inițiale `ADMIN` (`admin@ulbsibiu.ro`) și `COORDINATOR` (`coordonator.practica@ulbsibiu.ro`) folosind `ADMIN_SEED_PASSWORD` / `COORDINATOR_SEED_PASSWORD` (fără a suprascrie parolele existente și fără a afișa parolele în log-urile de producție).
+   - Returnează imediat înainte de orice date de companii/studenți; datele reale pe live sunt gestionate direct prin aplicație, cu `NEXT_PUBLIC_ENABLE_DEMO_LOGIN="false"`.
+2. **Medii Dev / Locale (`NODE_ENV !== "production"`)**:
+   - Elimină firmele fictive și le înlocuiește cu cele 3 organizații reale din `INTERVIEW.md` (**Graffino Software SRL**, **Asociația Hub Colaborativ (HubCo)**, **ifm Sibiu**), cu datele reale colectate (CUI/sediu/oferte) și conturi sintetice `.local` pentru demo local.
+
+

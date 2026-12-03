@@ -382,13 +382,13 @@ export function AuthCard() {
                   {/* 2. Tutore Firmă */}
                   <button
                     type="button"
-                    onClick={() => handleQuickFill("recruitment@continental-sibiu.com", "DemoCompany2026!")}
+                    onClick={() => handleQuickFill("demo.graffino@dev.local", "DemoCompany2026!")}
                     className="p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-950/30 hover:bg-cyan-900/40 hover:border-cyan-400 text-cyan-200 transition flex flex-col items-start gap-1 group text-left shadow-[0_0_10px_rgba(6,182,212,0.08)]"
                   >
                     <Building2 className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition shrink-0" />
                     <div className="truncate w-full">
                       <span className="block font-bold text-xs text-white">Tutore Firmă</span>
-                      <span className="text-[10px] text-cyan-400/80 truncate block">Continental</span>
+                      <span className="text-[10px] text-cyan-400/80 truncate block">Graffino</span>
                     </div>
                   </button>
 

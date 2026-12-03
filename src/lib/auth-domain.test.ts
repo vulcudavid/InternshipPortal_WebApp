@@ -76,12 +76,12 @@ describe("Validare domeniu email ULBS (Issue #8)", () => {
   it("acceptă domenii externe pentru rolul COMPANY_TUTOR în registerAction", async () => {
     mockRegisterUser.mockResolvedValue({
       requiresVerification: false,
-      email: "hr@continental-sibiu.com",
+      email: "hr@partner-company.ro",
     });
 
     const res = await registerAction(
       null,
-      buildRegisterForm("hr@continental-sibiu.com", UserRole.COMPANY_TUTOR)
+      buildRegisterForm("hr@partner-company.ro", UserRole.COMPANY_TUTOR)
     );
 
     expect(res.success).toBe(true);
