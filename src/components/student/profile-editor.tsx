@@ -87,6 +87,13 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
     setSuccessMessage(null);
     setErrorMessage(null);
 
+    if (!gdprConsent) {
+      setErrorMessage(
+        "Consimțământul GDPR este obligatoriu pentru salvarea profilului și aplicarea la oferte."
+      );
+      return;
+    }
+
     startTransition(async () => {
       try {
         const result = await updateStudentProfile({
@@ -350,6 +357,7 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
             <input
               type="checkbox"
               id="gdprConsent"
+              required
               checked={gdprConsent}
               onChange={(e) => setGdprConsent(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-sky-500/40 bg-[#0B1221] text-sky-500 focus:ring-sky-400 cursor-pointer"
@@ -357,7 +365,7 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
             <label htmlFor="gdprConsent" className="text-xs text-slate-300 leading-relaxed cursor-pointer">
               <span className="font-bold flex items-center gap-1 text-sky-300 mb-0.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                Consimțământ GDPR (Prelucrare date personale):
+                Consimțământ GDPR (Prelucrare date personale) — Obligatoriu:
               </span>
               Sunt de acord cu prelucrarea datelor mele cu caracter personal (nume, adresă de email, telefon, CV și profil academic) de către Facultatea de Inginerie ULBS și companiile partenere de practică, strict în vederea organizării, repartizării și desfășurării stagiilor de practică universitară.
             </label>

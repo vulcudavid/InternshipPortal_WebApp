@@ -4,6 +4,17 @@ import { prisma } from "./prisma";
 import { getPrivateCvPath } from "./storage";
 
 /**
+ * Verifică faptul că studentul și-a exprimat explicit consimțământul GDPR.
+ */
+export function assertStudentGdprConsent(gdprConsent: boolean | null | undefined): void {
+  if (gdprConsent !== true) {
+    throw new Error(
+      "Consimțământul GDPR este obligatoriu pentru salvarea profilului și aplicarea la oferte."
+    );
+  }
+}
+
+/**
  * Anonimizează profilul unui student conform GDPR.
  * Șterge datele personale, dar păstrează înregistrarea Placement intactă.
  */

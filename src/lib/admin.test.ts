@@ -171,14 +171,18 @@ describe("ADMIN Backend & Security Suite (P14)", () => {
         TieBreakerRule.ACADEMIC_SCORE,
       ]).toContain(settings.tieBreakerRule);
 
-      // 2. Actualizare setări
+      // 2. Actualizare setări (APPLICATION_ORDER) și respingere ACADEMIC_SCORE indisponibil
       const updated = await updateSystemSettings({
         requiredHours: 160,
-        tieBreakerRule: TieBreakerRule.ACADEMIC_SCORE,
+        tieBreakerRule: TieBreakerRule.APPLICATION_ORDER,
       });
 
       expect(updated.requiredHours).toBe(160);
-      expect(updated.tieBreakerRule).toBe(TieBreakerRule.ACADEMIC_SCORE);
+      expect(updated.tieBreakerRule).toBe(TieBreakerRule.APPLICATION_ORDER);
+
+      await expect(
+        updateSystemSettings({ tieBreakerRule: TieBreakerRule.ACADEMIC_SCORE })
+      ).rejects.toThrow(/ACADEMIC_SCORE este indisponibilă/i);
 
       // 3. Resetare la valoarea default
       const reset = await updateSystemSettings({

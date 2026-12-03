@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { validateWorkLog, rejectWorkLog } from "@/app/actions/work-log";
+import { validateWorkLog, rejectWorkLog, validateWeeklyWorkLogsAction } from "@/app/actions/work-log";
+import { groupWorkLogsByWeek } from "@/lib/work-log";
 import { WorkLogStatus } from "@prisma/client";
 import {
   CalendarCheck2,
@@ -78,6 +79,18 @@ export function WorkLogValidator({ placements = [] }: WorkLogValidatorProps) {
     });
   };
 
+  const handleValidateWeek = (weekKey: string) => {
+    if (!activePlacement) return;
+    setActionError(null);
+    startTransition(async () => {
+      try {
+        await validateWeeklyWorkLogsAction(activePlacement.id, weekKey);
+      } catch (err: any) {
+        setActionError(err.message || "Eroare la validarea săptămânală a pontajelor.");
+      }
+    });
+  };
+
   const handleOpenFeedback = (logId: string, type: "VALIDATE" | "REJECT") => {
     setActiveFeedbackLogId(logId);
     setActionType(type);
@@ -128,6 +141,8 @@ export function WorkLogValidator({ placements = [] }: WorkLogValidatorProps) {
   const pendingHours = logs
     .filter((l) => l.status === WorkLogStatus.PENDING)
     .reduce((sum, l) => sum + l.hoursWorked, 0);
+
+  const weeklyGroups = groupWorkLogsByWeek(logs);
 
   return (
     <div className="space-y-6">
@@ -190,141 +205,208 @@ export function WorkLogValidator({ placements = [] }: WorkLogValidatorProps) {
             Studentul nu a înregistrat încă nicio intrare de pontaj pentru acest stagiu.
           </div>
         ) : (
-          <div className="space-y-3">
-            {logs.map((log) => {
-              const logDate = new Date(log.date);
-              const isPendingLog = log.status === WorkLogStatus.PENDING;
-              const isFeedbackOpen = activeFeedbackLogId === log.id;
+          <div className="space-y-5">
+            {weeklyGroups.map((week) => {
+              const startLabel = week.weekStart.toLocaleDateString("ro-RO", {
+                day: "numeric",
+                month: "short",
+              });
+              const endLabel = week.weekEnd.toLocaleDateString("ro-RO", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              });
 
               return (
                 <div
-                  key={log.id}
-                  className={`p-4 rounded-xl border transition ${
-                    isPendingLog
-                      ? "bg-[#070D19] border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
-                      : log.status === WorkLogStatus.VALIDATED_TUTOR
-                      ? "bg-[#070D19]/60 border-emerald-500/20"
-                      : "bg-[#070D19]/40 border-rose-500/20"
-                  }`}
+                  key={week.weekKey}
+                  className="rounded-xl border border-sky-500/25 bg-[#070D19]/70 p-4 space-y-3"
                 >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-white flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-sky-400" />
-                          {logDate.toLocaleDateString("ro-RO", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
+                  {/* Antet Săptămână & Buton Validare Săptămânală */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sky-500/15">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-sky-400" />
+                        Săptămâna {startLabel} – {endLabel}
+                      </span>
+                      <span className="px-2 py-0.5 bg-sky-950/80 text-sky-300 border border-sky-500/30 rounded-md text-[11px] font-bold">
+                        {week.totalHours} ore ({week.entryCount} intrări)
+                      </span>
+                      {week.aggregatedStatus === "APPROVED" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Săptămână Aprobată
                         </span>
-                        <span className="px-2 py-0.5 bg-sky-950 text-sky-300 border border-sky-500/30 rounded-md font-bold">
-                          {log.hoursWorked} ore
+                      )}
+                      {week.aggregatedStatus === "PENDING" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          <Clock className="w-3 h-3 text-amber-400" /> În Așteptare ({week.pendingHours}h)
                         </span>
-                        {log.status === WorkLogStatus.VALIDATED_TUTOR && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Validat
-                          </span>
-                        )}
-                        {log.status === WorkLogStatus.PENDING && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 animate-pulse">
-                            <Clock className="w-3 h-3 text-amber-400" /> Necesită Validare
-                          </span>
-                        )}
-                        {log.status === WorkLogStatus.REJECTED && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                            <XCircle className="w-3 h-3 text-rose-400" /> Respins
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-slate-300 text-xs pt-1 leading-relaxed whitespace-pre-wrap">
-                        {log.activitySummary}
-                      </p>
-
-                      {log.tutorFeedback && (
-                        <div className="mt-1.5 text-[11px] text-slate-400 italic">
-                          Feedback acordat: &ldquo;{log.tutorFeedback}&rdquo;
-                        </div>
+                      )}
+                      {week.aggregatedStatus === "PARTIAL" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                          Parțial ({week.validatedHours}h validate / {week.pendingHours}h în așteptare)
+                        </span>
+                      )}
+                      {week.aggregatedStatus === "REJECTED" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                          <XCircle className="w-3 h-3 text-rose-400" /> Respins
+                        </span>
                       )}
                     </div>
 
-                    {/* Butoane Acțiune pentru Intrări PENDING */}
-                    {isPendingLog && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleValidateQuick(log.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-bold transition disabled:opacity-50"
-                        >
-                          {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-                          <span>Aprobă</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleOpenFeedback(log.id, "VALIDATE")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#070D19] hover:bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-lg text-xs font-semibold transition"
-                          title="Aprobă cu notă/feedback"
-                        >
-                          <MessageSquare className="w-3 h-3" />
-                          <span>+ Feedback</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleOpenFeedback(log.id, "REJECT")}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-rose-300 rounded-lg text-xs font-bold transition disabled:opacity-50"
-                        >
-                          <X className="w-3 h-3" />
-                          <span>Respinge</span>
-                        </button>
-                      </div>
+                    {week.pendingCount > 0 && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleValidateWeek(week.weekKey)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-bold transition disabled:opacity-50 shrink-0"
+                      >
+                        {isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                        <span>Validează săptămâna ({week.pendingCount})</span>
+                      </button>
                     )}
                   </div>
 
-                  {/* Panou expandat pentru introducere Feedback / Motiv Respingere */}
-                  {isFeedbackOpen && (
-                    <div className="mt-3 pt-3 border-t border-sky-500/20 space-y-2">
-                      <label className="block text-xs font-semibold text-slate-300">
-                        {actionType === "VALIDATE"
-                          ? "Feedback opțional pentru student:"
-                          : "Motivul respingerii (obligatoriu):"}
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={feedbackText}
-                        onChange={(e) => setFeedbackText(e.target.value)}
-                        placeholder={
-                          actionType === "VALIDATE"
-                            ? "Ex: Activitate excelentă, cod bine documentat..."
-                            : "Ex: Orele declarate nu corespund cu orarul de lucru convenit..."
-                        }
-                        className="w-full px-3 py-1.5 bg-[#0B1221] border border-sky-500/30 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 resize-none"
-                      />
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleSubmitFeedback(log.id)}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition ${
-                            actionType === "VALIDATE"
-                              ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
-                              : "bg-rose-600 text-white hover:bg-rose-500"
+                  {/* Intrări individuale din săptămână */}
+                  <div className="space-y-2.5">
+                    {week.logs.map((log) => {
+                      const logDate = new Date(log.date);
+                      const isPendingLog = log.status === WorkLogStatus.PENDING;
+                      const isFeedbackOpen = activeFeedbackLogId === log.id;
+
+                      return (
+                        <div
+                          key={log.id}
+                          className={`p-4 rounded-xl border transition ${
+                            isPendingLog
+                              ? "bg-[#070D19] border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.05)]"
+                              : log.status === WorkLogStatus.VALIDATED_TUTOR
+                              ? "bg-[#070D19]/60 border-emerald-500/20"
+                              : "bg-[#070D19]/40 border-rose-500/20"
                           }`}
                         >
-                          {isPending && <Loader2 className="w-3 h-3 animate-spin" />}
-                          <span>{actionType === "VALIDATE" ? "Confirmă Validarea" : "Confirmă Respingerea"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveFeedbackLogId(null)}
-                          className="px-2.5 py-1 text-xs text-slate-400 hover:text-white"
-                        >
-                          Anulează
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                            <div className="space-y-1 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-white flex items-center gap-1.5">
+                                  <Calendar className="w-3.5 h-3.5 text-sky-400" />
+                                  {logDate.toLocaleDateString("ro-RO", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
+                                </span>
+                                <span className="px-2 py-0.5 bg-sky-950 text-sky-300 border border-sky-500/30 rounded-md font-bold">
+                                  {log.hoursWorked} ore
+                                </span>
+                                {log.status === WorkLogStatus.VALIDATED_TUTOR && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Validat
+                                  </span>
+                                )}
+                                {log.status === WorkLogStatus.PENDING && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 animate-pulse">
+                                    <Clock className="w-3 h-3 text-amber-400" /> Necesită Validare
+                                  </span>
+                                )}
+                                {log.status === WorkLogStatus.REJECTED && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                                    <XCircle className="w-3 h-3 text-rose-400" /> Respins
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-slate-300 text-xs pt-1 leading-relaxed whitespace-pre-wrap">
+                                {log.activitySummary}
+                              </p>
+
+                              {log.tutorFeedback && (
+                                <div className="mt-1.5 text-[11px] text-slate-400 italic">
+                                  Feedback acordat: &ldquo;{log.tutorFeedback}&rdquo;
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Butoane Acțiune pentru Intrări PENDING */}
+                            {isPendingLog && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleValidateQuick(log.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-bold transition disabled:opacity-50"
+                                >
+                                  {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                                  <span>Aprobă</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleOpenFeedback(log.id, "VALIDATE")}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#070D19] hover:bg-sky-500/10 border border-sky-500/30 text-sky-300 rounded-lg text-xs font-semibold transition"
+                                  title="Aprobă cu notă/feedback"
+                                >
+                                  <MessageSquare className="w-3 h-3" />
+                                  <span>+ Feedback</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleOpenFeedback(log.id, "REJECT")}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-rose-300 rounded-lg text-xs font-bold transition disabled:opacity-50"
+                                >
+                                  <X className="w-3 h-3" />
+                                  <span>Respinge</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Panou expandat pentru introducere Feedback / Motiv Respingere */}
+                          {isFeedbackOpen && (
+                            <div className="mt-3 pt-3 border-t border-sky-500/20 space-y-2">
+                              <label className="block text-xs font-semibold text-slate-300">
+                                {actionType === "VALIDATE"
+                                  ? "Feedback opțional pentru student:"
+                                  : "Motivul respingerii (obligatoriu):"}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={feedbackText}
+                                onChange={(e) => setFeedbackText(e.target.value)}
+                                placeholder={
+                                  actionType === "VALIDATE"
+                                    ? "Ex: Activitate excelentă, cod bine documentat..."
+                                    : "Ex: Orele declarate nu corespund cu orarul de lucru convenit..."
+                                }
+                                className="w-full px-3 py-1.5 bg-[#0B1221] border border-sky-500/30 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 resize-none"
+                              />
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleSubmitFeedback(log.id)}
+                                  className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition ${
+                                    actionType === "VALIDATE"
+                                      ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+                                      : "bg-rose-600 text-white hover:bg-rose-500"
+                                  }`}
+                                >
+                                  {isPending && <Loader2 className="w-3 h-3 animate-spin" />}
+                                  <span>{actionType === "VALIDATE" ? "Confirmă Validarea" : "Confirmă Respingerea"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveFeedbackLogId(null)}
+                                  className="px-2.5 py-1 text-xs text-slate-400 hover:text-white"
+                                >
+                                  Anulează
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}

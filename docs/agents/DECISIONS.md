@@ -434,3 +434,24 @@ Auditul de securitate a identificat lipsa headerelor HTTP de securitate în `nex
    - `validateExternalCvUrl` impune exclusiv `https://`, respingând `http://`, `javascript:`, `data:`, `//...`, credențiale în URL și host-uri locale (`localhost`, `127.0.0.1`, `0.0.0.0`, `::1`); aplicat în `saveCvLink` și `GET /api/cv/[studentId]`.
 
 
+## ADR-017: GDPR Obligatoriu, Validare Săptămânală WorkLog și Clarificare `TieBreakerRule` (Issue #45)
+
+- **Data**: 2026-12-04
+- **Status**: accepted
+- **Autor**: Agent AI & David Vulcu
+
+### 1. Context și Cerințe
+1. `gdprConsent` era opțional la editarea profilului și nu bloca adăugarea preferințelor.
+2. `WorkLog` valida intrările individual, fără grupare pe săptămâni calendaristice sau acțiune de validare săptămânală pentru tutore.
+3. `ACADEMIC_SCORE` era selectabil în `SettingsTab` și acceptat în `updateSystemSettings`, deși `StudentProfile` nu are coloană de medie academică în `prisma/schema.prisma`.
+
+### 2. Decizia de Arhitectură
+1. **Consimțământ GDPR Obligatoriu (`src/lib/gdpr.ts`, `student.ts`, `profile-editor.tsx`)**:
+   - `assertStudentGdprConsent(gdprConsent)` impune `gdprConsent === true` la `updateStudentProfile` și `addStudentPreference`; `ProfileEditor` validează explicit checkbox-ul înainte de submit.
+2. **Grupare & Validare Săptămânală `WorkLog` (`src/lib/work-log.ts`, `src/app/actions/work-log.ts`, `work-log-validator.tsx`)**:
+   - `groupWorkLogsByWeek` grupează pontajele pe săptămâni Luni–Duminică (UTC) cu total ore și status agregat (`APPROVED`, `PENDING`, `REJECTED`, `PARTIAL`).
+   - `validateWeeklyWorkLogsAction(placementId, weekKey)` validează atomic toate intrările `PENDING` din săptămâna respectivă cu verificare strictă RBAC de companie și notificare către student; UI-ul tutorelui afișează carduri săptămânale cu butonul „Validează săptămâna”.
+3. **Clarificare `ACADEMIC_SCORE` fără Migrare Riscantă (`src/lib/settings.ts`, `settings-tab.tsx`)**:
+   - Întrucât `StudentProfile` nu stochează o medie academică, `ACADEMIC_SCORE` este marcat indisponibil/dezactivat în UI și respins explicit prin `assertSupportedTieBreakerRule` în `updateSystemSettings`, păstrând `APPLICATION_ORDER` drept regulă activă.
+
+
